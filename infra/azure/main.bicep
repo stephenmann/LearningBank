@@ -892,6 +892,9 @@ var webAppSettings = union({
   AZURE_AD_TENANT_ID: azureAdTenantId
   NEXTAUTH_URL: nextAuthUrl
   NEXT_PUBLIC_API_URL: calculatedPublicApiUrl
+  CUSTOM_ERROR_PAGE_403_URL: 'https://${frontDoorPublicHostName}/403.html'
+  CUSTOM_ERROR_PAGE_502_URL: 'https://${frontDoorPublicHostName}/502.html'
+  CUSTOM_ERROR_PAGE_503_URL: 'https://${frontDoorPublicHostName}/503.html'
 }, enableObservability ? {
   APPLICATIONINSIGHTS_CONNECTION_STRING: appInsightsConnectionString
 } : {})

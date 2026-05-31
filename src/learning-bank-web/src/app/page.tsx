@@ -53,7 +53,8 @@ const taskRewardScreenshotCards = [
 
 export default async function HomePage() {
   const session = await auth();
-  if (session) {
+  const accessToken = (session as unknown as { accessToken?: string })?.accessToken ?? "";
+  if (session && accessToken) {
     redirect("/dashboard");
   }
 

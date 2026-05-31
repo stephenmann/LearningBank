@@ -34,7 +34,7 @@ export default async function AppLayout({
           displayName={displayName}
           onSignOut={async () => {
             "use server";
-            await signOut({ redirectTo: "/sign-in" });
+            await signOut({ redirectTo: "/" });
           }}
         />
         <main className="flex-1 max-w-[1200px] mx-auto w-full px-4 sm:px-6 py-8">
