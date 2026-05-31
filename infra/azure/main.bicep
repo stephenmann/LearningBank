@@ -565,7 +565,10 @@ resource apiOriginGroup 'Microsoft.Cdn/profiles/originGroups@2024-02-01' = if (e
 }
 
 var apiGatewayUrl = apiManagement.?properties.gatewayUrl ?? ''
-var apiOriginHostName = enableApiManagement ? replace(apiGatewayUrl, 'https://', '') : '${apiAppName}.azurewebsites.net'
+// Route Front Door directly to the API App Service regardless of whether APIM is provisioned.
+// APIM cannot forward the x-azure-fdid header that App Service access restrictions require,
+// which causes App Service to return 403. APIM remains provisioned for future policy use.
+var apiOriginHostName = '${apiAppName}.azurewebsites.net'
 
 resource webOrigin 'Microsoft.Cdn/profiles/originGroups/origins@2024-02-01' = if (enableFrontDoor) {
   name: 'web-origin'
