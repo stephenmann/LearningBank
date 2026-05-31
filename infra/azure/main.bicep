@@ -689,6 +689,28 @@ resource webRoute 'Microsoft.Cdn/profiles/afdEndpoints/routes@2024-02-01' = if (
   }
 }
 
+resource authRoute 'Microsoft.Cdn/profiles/afdEndpoints/routes@2024-02-01' = if (enableFrontDoor) {
+  name: 'auth-route'
+  parent: frontDoorEndpoint
+  properties: {
+    customDomains: webRouteCustomDomains
+    originGroup: {
+      id: webOriginGroup.id
+    }
+    patternsToMatch: [
+      '/api/auth'
+      '/api/auth/*'
+    ]
+    supportedProtocols: [
+      'Https'
+    ]
+    forwardingProtocol: 'HttpsOnly'
+    httpsRedirect: 'Enabled'
+    linkToDefaultDomain: 'Enabled'
+    enabledState: 'Enabled'
+  }
+}
+
 resource apiRoute 'Microsoft.Cdn/profiles/afdEndpoints/routes@2024-02-01' = if (enableFrontDoor) {
   name: 'api-route'
   parent: frontDoorEndpoint

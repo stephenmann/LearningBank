@@ -1,5 +1,5 @@
 interface StatusErrorPageProps {
-  statusCode: "403" | "502" | "503";
+  statusCode: "403" | "404" | "502" | "503";
   title: string;
   message: string;
   hint: string;
