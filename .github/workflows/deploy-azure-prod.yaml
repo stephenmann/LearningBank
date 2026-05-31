@@ -514,13 +514,16 @@ jobs:
         run: |
           set -euo pipefail
           az config set extension.use_dynamic_install=yes_without_prompt >/dev/null
-          QUERY="AzureDiagnostics
+          QUERY=$(cat <<KQL
+AzureDiagnostics
 | where TimeGenerated > ago(30m)
 | where ResourceProvider == 'MICROSOFT.CDN'
 | where _ResourceId has '/profiles/${FRONT_DOOR_PROFILE_NAME}'
 | where Category in ('FrontDoorWebApplicationFirewallLog', 'FrontDoorAccessLog')
 | extend status = todouble(column_ifexists('httpStatus_d', column_ifexists('httpStatusCode_d', real(null))))
-| summarize total=count(), blocked403=countif(status == 403) by Category"
+| summarize total=count(), blocked403=countif(status == 403) by Category
+KQL
+)
           az monitor log-analytics query \
             --workspace "$FRONT_DOOR_WAF_LOG_ANALYTICS_WORKSPACE_ID" \
             --analytics-query "$QUERY" \
