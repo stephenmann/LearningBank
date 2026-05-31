@@ -82,11 +82,18 @@ The workflow passes these production-focused values:
 - enableFrontDoor=true
 - frontDoorSkuName=Standard_AzureFrontDoor
 - enableFrontDoorDnsRecords=true
+- frontDoorEnableGeoAllowList=false (safe default)
+- frontDoorEnableApiUserAgentBlock=true
 - logRetentionInDays=30
 
 With `enableFrontDoorDnsRecords=true`, the Bicep deployment also reconciles DNS records in the configured Azure DNS zone:
 - Apex (`@`) as an alias A record to the Front Door endpoint resource.
 - `www` as a CNAME to the Front Door endpoint hostname.
+
+WAF safety defaults in the production deployment:
+- Country allow-list is configurable and disabled by default (`frontDoorEnableGeoAllowList=false`).
+- API automation user-agent blocking is enabled and scoped to `/api/` routes only.
+- CI smoke tests continue to bypass WAF via `X-CI-Bypass` header.
 
 ## Required GitHub Variables
 - AZURE_CLIENT_ID
@@ -104,6 +111,11 @@ With `enableFrontDoorDnsRecords=true`, the Bicep deployment also reconciles DNS 
 - FRONT_DOOR_WWW_DOMAIN_HOSTNAME (optional, default `www.mylearningbank.com`)
 - FRONT_DOOR_DNS_ZONE_RESOURCE_ID (optional, default LearningBank `mylearningbank.com` DNS zone resource ID)
 - FRONT_DOOR_DNS_ZONE_NAME (optional, default `mylearningbank.com`)
+- FRONT_DOOR_ENABLE_GEO_ALLOW_LIST (optional, default `false`)
+- FRONT_DOOR_ALLOWED_COUNTRIES_JSON (optional JSON array, default `["US"]`)
+- FRONT_DOOR_ENABLE_API_USER_AGENT_BLOCK (optional, default `true`)
+- FRONT_DOOR_BLOCKED_API_USER_AGENTS_JSON (optional JSON array of blocked substrings)
+- FRONT_DOOR_WAF_LOG_ANALYTICS_WORKSPACE_ID (optional, enables post-deploy WAF/access diagnostics query)
 - API_MANAGEMENT_PUBLISHER_EMAIL (optional, default fallback exists)
 - API_MANAGEMENT_PUBLISHER_NAME (optional, default fallback exists)
 

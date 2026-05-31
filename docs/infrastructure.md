@@ -46,6 +46,10 @@ Primary template parameters:
 - deployPrincipalObjectId (deploy SP object id, granted db_ddladmin for migrations)
 - enableFrontDoorDnsRecords (optional; reconciles apex/www Azure DNS records to Front Door)
 - frontDoorDnsZoneName (optional; Azure DNS zone name when DNS reconciliation is enabled)
+- frontDoorEnableGeoAllowList (optional; enables country allow-list block rule)
+- frontDoorAllowedCountries (optional; array of allowed country codes)
+- frontDoorEnableApiUserAgentBlock (optional; enables API-only user-agent blocking rule)
+- frontDoorBlockedApiUserAgents (optional; array of blocked user-agent substrings)
 
 The passwordless API connection string is computed from the provisioned SQL
 server/database and exposed as the `apiConnectionString` deployment output

@@ -103,6 +103,28 @@ param frontDoorCreateCustomDomains bool = false
 @secure()
 param frontDoorWafCiBypassToken string = ''
 
+@description('Enable country allow-list enforcement at Front Door WAF. When true, requests outside the allowed country list are blocked.')
+param frontDoorEnableGeoAllowList bool = false
+
+@description('ISO country codes allowed when country allow-list enforcement is enabled.')
+param frontDoorAllowedCountries array = [
+  'US'
+]
+
+@description('Enable user-agent based blocking for API routes only.')
+param frontDoorEnableApiUserAgentBlock bool = true
+
+@description('User-agent substrings to block on API routes.')
+param frontDoorBlockedApiUserAgents array = [
+  'python-requests'
+  'python-httpx'
+  'curl/'
+  'wget/'
+  'scrapy'
+  'selenium'
+  'headlesschrome'
+]
+
 @description('Existing or desired Front Door custom domain resource name for the root domain.')
 param frontDoorRootCustomDomainName string = 'mylearningbank-com-c8a3'
 
@@ -717,8 +739,8 @@ resource frontDoorWafPolicy 'Microsoft.Network/FrontDoorWebApplicationFirewallPo
           ]
         }
         {
-          name: 'blocknonus'
-          enabledState: 'Enabled'
+          name: 'blockdisallowedcountries'
+          enabledState: (frontDoorEnableGeoAllowList && length(frontDoorAllowedCountries) > 0) ? 'Enabled' : 'Disabled'
           priority: 100
           ruleType: 'MatchRule'
           action: 'Block'
@@ -727,9 +749,7 @@ resource frontDoorWafPolicy 'Microsoft.Network/FrontDoorWebApplicationFirewallPo
               matchVariable: 'RemoteAddr'
               operator: 'GeoMatch'
               negateCondition: true
-              matchValue: [
-                'US'
-              ]
+              matchValue: frontDoorAllowedCountries
             }
           ]
         }
@@ -770,25 +790,24 @@ resource frontDoorWafPolicy 'Microsoft.Network/FrontDoorWebApplicationFirewallPo
           ]
         }
         {
-          name: 'blockcommonbotuseragents'
-          enabledState: 'Enabled'
+          name: 'blockapiautomationuseragents'
+          enabledState: (frontDoorEnableApiUserAgentBlock && length(frontDoorBlockedApiUserAgents) > 0) ? 'Enabled' : 'Disabled'
           priority: 300
           ruleType: 'MatchRule'
           action: 'Block'
           matchConditions: [
             {
+              matchVariable: 'RequestUri'
+              operator: 'Contains'
+              matchValue: [
+                '/api/'
+              ]
+            }
+            {
               matchVariable: 'RequestHeader'
               selector: 'User-Agent'
               operator: 'Contains'
-              matchValue: [
-                'python-requests'
-                'python-httpx'
-                'curl/'
-                'wget/'
-                'scrapy'
-                'selenium'
-                'headlesschrome'
-              ]
+              matchValue: frontDoorBlockedApiUserAgents
             }
           ]
         }

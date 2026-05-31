@@ -44,6 +44,11 @@ jobs:
       FRONT_DOOR_CREATE_CUSTOM_DOMAINS: ${{ vars.FRONT_DOOR_CREATE_CUSTOM_DOMAINS != '' && vars.FRONT_DOOR_CREATE_CUSTOM_DOMAINS || 'false' }}
       FRONT_DOOR_ROOT_CUSTOM_DOMAIN_NAME: ${{ vars.FRONT_DOOR_ROOT_CUSTOM_DOMAIN_NAME != '' && vars.FRONT_DOOR_ROOT_CUSTOM_DOMAIN_NAME || 'mylearningbank-com-c8a3' }}
       FRONT_DOOR_WWW_CUSTOM_DOMAIN_NAME: ${{ vars.FRONT_DOOR_WWW_CUSTOM_DOMAIN_NAME != '' && vars.FRONT_DOOR_WWW_CUSTOM_DOMAIN_NAME || 'www-mylearningbank-com-5935' }}
+      FRONT_DOOR_ENABLE_GEO_ALLOW_LIST: ${{ vars.FRONT_DOOR_ENABLE_GEO_ALLOW_LIST != '' && vars.FRONT_DOOR_ENABLE_GEO_ALLOW_LIST || 'false' }}
+      FRONT_DOOR_ALLOWED_COUNTRIES_JSON: ${{ vars.FRONT_DOOR_ALLOWED_COUNTRIES_JSON != '' && vars.FRONT_DOOR_ALLOWED_COUNTRIES_JSON || '["US"]' }}
+      FRONT_DOOR_ENABLE_API_USER_AGENT_BLOCK: ${{ vars.FRONT_DOOR_ENABLE_API_USER_AGENT_BLOCK != '' && vars.FRONT_DOOR_ENABLE_API_USER_AGENT_BLOCK || 'true' }}
+      FRONT_DOOR_BLOCKED_API_USER_AGENTS_JSON: ${{ vars.FRONT_DOOR_BLOCKED_API_USER_AGENTS_JSON != '' && vars.FRONT_DOOR_BLOCKED_API_USER_AGENTS_JSON || '["python-requests","python-httpx","curl/","wget/","scrapy","selenium","headlesschrome"]' }}
+      FRONT_DOOR_WAF_LOG_ANALYTICS_WORKSPACE_ID: ${{ vars.FRONT_DOOR_WAF_LOG_ANALYTICS_WORKSPACE_ID }}
 
     steps:
       - name: Checkout
@@ -147,6 +152,10 @@ jobs:
               enableFrontDoorDnsRecords=true \
               frontDoorDnsZoneName="$FRONT_DOOR_DNS_ZONE_NAME" \
               frontDoorWafCiBypassToken="$WAF_CI_BYPASS_TOKEN" \
+              frontDoorEnableGeoAllowList="$FRONT_DOOR_ENABLE_GEO_ALLOW_LIST" \
+              frontDoorAllowedCountries="$FRONT_DOOR_ALLOWED_COUNTRIES_JSON" \
+              frontDoorEnableApiUserAgentBlock="$FRONT_DOOR_ENABLE_API_USER_AGENT_BLOCK" \
+              frontDoorBlockedApiUserAgents="$FRONT_DOOR_BLOCKED_API_USER_AGENTS_JSON" \
               frontDoorCreateCustomDomains="$FRONT_DOOR_CREATE_CUSTOM_DOMAINS" \
               frontDoorRootCustomDomainName="$FRONT_DOOR_ROOT_CUSTOM_DOMAIN_NAME" \
               frontDoorWwwCustomDomainName="$FRONT_DOOR_WWW_CUSTOM_DOMAIN_NAME" \
@@ -499,6 +508,23 @@ jobs:
           curl --fail --show-error --silent \
             -H "X-CI-Bypass: ${WAF_CI_BYPASS_TOKEN}" \
             "https://${{ steps.frontdoor-host.outputs.hostname }}/" > /dev/null
+
+      - name: WAF diagnostics sanity check (optional)
+        if: ${{ env.FRONT_DOOR_WAF_LOG_ANALYTICS_WORKSPACE_ID != '' }}
+        run: |
+          set -euo pipefail
+          az config set extension.use_dynamic_install=yes_without_prompt >/dev/null
+          QUERY="AzureDiagnostics
+| where TimeGenerated > ago(30m)
+| where ResourceProvider == 'MICROSOFT.CDN'
+| where _ResourceId has '/profiles/${FRONT_DOOR_PROFILE_NAME}'
+| where Category in ('FrontDoorWebApplicationFirewallLog', 'FrontDoorAccessLog')
+| extend status = todouble(column_ifexists('httpStatus_d', column_ifexists('httpStatusCode_d', real(null))))
+| summarize total=count(), blocked403=countif(status == 403) by Category"
+          az monitor log-analytics query \
+            --workspace "$FRONT_DOOR_WAF_LOG_ANALYTICS_WORKSPACE_ID" \
+            --analytics-query "$QUERY" \
+            --output table
 
       - name: Deployment summary
         run: |
