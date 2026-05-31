@@ -359,7 +359,10 @@ resource apiManagementApi 'Microsoft.ApiManagement/service/apis@2022-08-01' = if
     protocols: [
       'https'
     ]
-    serviceUrl: 'https://${apiAppName}.azurewebsites.net'
+    // APIM strips the API path segment (`api`) before forwarding. Include
+    // `/api` in the backend URL so incoming `/api/v1/*` reaches the API as
+    // `/api/v1/*` instead of `/v1/*`.
+    serviceUrl: 'https://${apiAppName}.azurewebsites.net/api'
     subscriptionRequired: false
   }
 }

@@ -21,16 +21,23 @@ export default async function DashboardPage({
   const session = await auth();
   if (!session) redirect("/sign-in");
 
+  const accessToken = (session as unknown as { accessToken?: string }).accessToken ?? "";
+  if (!accessToken) {
+    // A stale/incomplete auth session should restart the sign-in flow instead
+    // of surfacing a backend profile error.
+    redirect("/sign-in");
+  }
+
   const user = await getMe();
   if (!user) {
     return (
       <div className="max-w-md bg-white rounded-[24px] p-6 shadow-[0_2px_12px_-2px_rgba(0,0,0,0.08)]">
         <h1 className="text-xl font-black text-[#0e0f0c] mb-2">You&apos;re signed in, but setup isn&apos;t complete</h1>
         <p className="text-sm text-[#454745] mb-4">
-          We could not resolve your API user profile after authentication. This is usually an API availability issue or an Azure tenant/app configuration mismatch.
+          We could not load your account profile from the backend service.
         </p>
         <p className="text-sm text-[#454745] mb-6">
-          Ensure the API is running at <span className="font-semibold">http://localhost:5001/health</span>, then check <span className="font-semibold">AZURE_AD_TENANT_ID</span> and your Entra app registration supported account types.
+          This usually means the API route or API authentication settings are out of sync with the web app configuration. If this continues after deployment finishes propagating, review Front Door API routing, API token validation settings, and Entra app registration configuration.
         </p>
         <form
           action={async () => {
