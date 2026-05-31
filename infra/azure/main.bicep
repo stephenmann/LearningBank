@@ -698,8 +698,8 @@ resource apiRoute 'Microsoft.Cdn/profiles/afdEndpoints/routes@2024-02-01' = if (
       id: apiOriginGroup.id
     }
     patternsToMatch: [
-      '/api'
-      '/api/*'
+      '/api/v1'
+      '/api/v1/*'
     ]
     supportedProtocols: [
       'Https'
