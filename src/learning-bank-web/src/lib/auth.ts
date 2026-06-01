@@ -2,12 +2,9 @@ import NextAuth from "next-auth";
 import Google from "next-auth/providers/google";
 import MicrosoftEntraID from "next-auth/providers/microsoft-entra-id";
 
-function requiredEnv(name: string): string {
-  const value = process.env[name];
-  if (!value || !value.trim()) {
-    throw new Error(`Missing required authentication setting: ${name}`);
-  }
-  return value;
+function optionalEnv(name: string): string | undefined {
+  const value = process.env[name]?.trim();
+  return value ? value : undefined;
 }
 
 const azureTenant = process.env.AZURE_AD_TENANT_ID ?? "common";
@@ -19,6 +16,35 @@ const normalizedAzureTenant =
 const azureIssuer = `https://login.microsoftonline.com/${normalizedAzureTenant}/v2.0`;
 const isProduction = process.env.NODE_ENV === "production";
 const trustHost = (process.env.AUTH_TRUST_HOST ?? (isProduction ? "true" : "false")).toLowerCase() === "true";
+const googleClientId = optionalEnv("GOOGLE_CLIENT_ID");
+const googleClientSecret = optionalEnv("GOOGLE_CLIENT_SECRET");
+const azureClientId = optionalEnv("AZURE_AD_CLIENT_ID");
+const azureClientSecret = optionalEnv("AZURE_AD_CLIENT_SECRET");
+
+const providers = [];
+
+if (googleClientId && googleClientSecret) {
+  providers.push(
+    Google({
+      clientId: googleClientId,
+      clientSecret: googleClientSecret,
+    })
+  );
+} else {
+  console.warn("[auth][config] Google provider disabled: missing GOOGLE_CLIENT_ID or GOOGLE_CLIENT_SECRET");
+}
+
+if (azureClientId && azureClientSecret) {
+  providers.push(
+    MicrosoftEntraID({
+      clientId: azureClientId,
+      clientSecret: azureClientSecret,
+      issuer: azureIssuer,
+    })
+  );
+} else {
+  console.warn("[auth][config] Microsoft Entra provider disabled: missing AZURE_AD_CLIENT_ID or AZURE_AD_CLIENT_SECRET");
+}
 
 export const { handlers, signIn, signOut, auth } = NextAuth({
   trustHost,
@@ -30,17 +56,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
       console.warn("[auth][warn]", code, ...message);
     },
   },
-  providers: [
-    Google({
-      clientId: requiredEnv("GOOGLE_CLIENT_ID"),
-      clientSecret: requiredEnv("GOOGLE_CLIENT_SECRET"),
-    }),
-    MicrosoftEntraID({
-      clientId: requiredEnv("AZURE_AD_CLIENT_ID"),
-      clientSecret: requiredEnv("AZURE_AD_CLIENT_SECRET"),
-      issuer: azureIssuer,
-    }),
-  ],
+  providers,
   session: {
     strategy: "jwt",
   },
