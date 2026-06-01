@@ -96,6 +96,7 @@ Repositories registered as scoped services:
 - TransactionRepository
 - CategoryRepository
 - TransferRequestRepository
+- LearningTaskRepository
 - AuditLogRepository
 
 ## DbContext
@@ -107,6 +108,8 @@ DbSets:
 - Categories
 - Transactions
 - TransferRequests
+- LearningTasks
+- TaskCompletions
 - AuditLogs
 
 Configuration strategy:
@@ -134,6 +137,8 @@ Location: src/LearningBank.Infrastructure/Data/Migrations
 
 Current migration set includes:
 - InitialCreate migration and designer
+- AddLearningTasks migration and designer
+- AddTaskCategory migration and designer
 - LearningBankDbContextModelSnapshot
 
 Migration assembly is explicitly set to LearningBank.Infrastructure in provider options.
@@ -146,6 +151,7 @@ Implemented repository classes:
 - TransactionRepository
 - CategoryRepository
 - TransferRequestRepository
+- LearningTaskRepository
 - AuditLogRepository
 - UnitOfWork
 
@@ -161,7 +167,8 @@ Production direction:
 - Supports SqlServer provider switching through configuration.
 
 Startup behavior:
-- API applies migrations at startup using this DbContext.
+- API applies migrations at startup only in Development.
+- Production migrations are expected to run through deployment workflows.
 
 ## Known Gaps and Follow-ups
 - Postgres provider branch is not yet implemented in AddInfrastructure.
