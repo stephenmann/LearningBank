@@ -12,7 +12,8 @@ interface NavProps {
 
 export function AppNav({ role, displayName, onSignOut }: NavProps) {
   const pathname = usePathname();
-  const homeHref = role === "PlatformAdmin" ? "/admin" : "/dashboard";
+  const homeHref = "/dashboard";
+  const canUseParentArea = role === "Parent" || role === "PlatformAdmin";
 
   const isActive = (href: string) =>
     pathname === href || pathname.startsWith(href + "/");
@@ -41,19 +42,17 @@ export function AppNav({ role, displayName, onSignOut }: NavProps) {
 
         {/* Nav links */}
         <nav aria-label="Main navigation" className="flex items-center gap-1">
-          {role !== "PlatformAdmin" && (
-            <>
-              <Link href="/dashboard" className={linkClass("/dashboard")}>
-                <LayoutDashboard className="w-4 h-4" aria-hidden />
-                Dashboard
-              </Link>
-              <Link href="/tasks" className={linkClass("/tasks")}>
-                <ListChecks className="w-4 h-4" aria-hidden />
-                Tasks
-              </Link>
-            </>
-          )}
-          {role === "Parent" && (
+          <>
+            <Link href="/dashboard" className={linkClass("/dashboard")}>
+              <LayoutDashboard className="w-4 h-4" aria-hidden />
+              Dashboard
+            </Link>
+            <Link href="/tasks" className={linkClass("/tasks")}>
+              <ListChecks className="w-4 h-4" aria-hidden />
+              Tasks
+            </Link>
+          </>
+          {canUseParentArea && (
             <>
               <Link href="/parent/children" className={linkClass("/parent/children")}>
                 <Users className="w-4 h-4" aria-hidden />

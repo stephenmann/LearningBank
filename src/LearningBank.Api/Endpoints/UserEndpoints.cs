@@ -44,7 +44,7 @@ public static class UserEndpoints
         var id = user.GetUserId();
         var dbUser = await userRepo.FindByIdAsync(id, ct);
         if (dbUser is null) return TypedResults.NotFound();
-        var effectiveRole = user.GetRole();
+        var effectiveRole = user.IsInRole("PlatformAdmin") ? "PlatformAdmin" : user.GetRole();
         var preferenceScopeRole = effectiveRole == "PlatformAdmin" ? UserRole.Parent : dbUser.Role;
         var preferenceScopeId = await userRepo.GetPreferenceScopeKeyAsync(dbUser.Id, preferenceScopeRole, ct);
         return TypedResults.Ok(new UserDto(

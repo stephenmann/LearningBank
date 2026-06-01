@@ -15,7 +15,7 @@ export default async function ChildrenPage() {
   if (!session) redirect("/sign-in");
 
   const user = await getMe();
-  if (!user || user.role !== "Parent") redirect("/dashboard");
+  if (!user || (user.role !== "Parent" && user.role !== "PlatformAdmin")) redirect("/dashboard");
 
   const token = await getToken(session);
   const [children, pendingRequests, coAdmins] = await Promise.all([
