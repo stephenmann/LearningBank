@@ -2,9 +2,57 @@ export interface UserDto {
   id: string;
   displayName: string;
   email: string;
-  role: "Parent" | "Child";
+  role: "Parent" | "Child" | "PlatformAdmin";
   isActive: boolean;
   preferenceScopeId: string;
+}
+
+export interface AdminUserSummaryDto {
+  id: string;
+  displayName: string;
+  email: string;
+  role: string;
+  isActive: boolean;
+  provider: string;
+  externalId: string;
+  createdAtUtc: string;
+}
+
+export interface AdminUserGroupDto {
+  primaryParent: AdminUserSummaryDto;
+  linkedParents: AdminUserSummaryDto[];
+  children: AdminUserSummaryDto[];
+  childCount: number;
+}
+
+export interface AdminUserDirectoryDto {
+  query: string | null;
+  groups: AdminUserGroupDto[];
+  standaloneUsers: AdminUserSummaryDto[];
+}
+
+export interface AdminHealthFlagsDto {
+  maintenanceBannerEnabled: boolean;
+  allowParentCoAdmins: boolean;
+  allowUserDeletion: boolean;
+}
+
+export interface AdminHealthDto {
+  status: string;
+  environment: string;
+  version: string;
+  uptimeSeconds: number;
+  databaseConnected: boolean;
+  timestampUtc: string;
+  runtimeFlags: AdminHealthFlagsDto;
+}
+
+export interface AdminRuntimeSettingsDto {
+  maintenanceBannerEnabled: boolean;
+  maintenanceBannerMessage: string;
+  allowParentCoAdmins: boolean;
+  allowUserDeletion: boolean;
+  updatedAtUtc: string;
 }
 
 export interface ChildDto {

@@ -4,6 +4,7 @@ using Azure.Monitor.OpenTelemetry.Exporter;
 using FluentValidation;
 using LearningBank.Api.Auth;
 using LearningBank.Api.Endpoints;
+using LearningBank.Api.Services;
 using LearningBank.Api.Telemetry;
 using LearningBank.Infrastructure;
 using LearningBank.Infrastructure.Data;
@@ -91,6 +92,12 @@ var googleValidIssuers = builder.Configuration.GetSection("Auth:Google:ValidIssu
 var microsoftValidIssuers = builder.Configuration.GetSection("Auth:Microsoft:ValidIssuers").Get<string[]>()
     ?? [];
 
+builder.Services.Configure<PlatformAdminOptions>(
+    builder.Configuration.GetSection(PlatformAdminOptions.SectionName));
+builder.Services.Configure<AdminRuntimeOptions>(
+    builder.Configuration.GetSection(AdminRuntimeOptions.SectionName));
+builder.Services.AddSingleton<IAdminRuntimeOptionsStore, AdminRuntimeOptionsStore>();
+
 JwtBearerEvents BuildJwtEvents() => new()
 {
     OnAuthenticationFailed = ctx =>
@@ -168,7 +175,8 @@ builder.Services.AddScoped<IClaimsTransformation, LearningBankClaimsTransformer>
 // ── Authorization ─────────────────────────────────────────────────────────────
 builder.Services.AddAuthorizationBuilder()
     .AddPolicy(AuthHelpers.ParentPolicy, p => p.RequireRole("Parent"))
-    .AddPolicy(AuthHelpers.ChildPolicy, p => p.RequireRole("Child"));
+    .AddPolicy(AuthHelpers.ChildPolicy, p => p.RequireRole("Child"))
+    .AddPolicy(AuthHelpers.PlatformAdminPolicy, p => p.RequireRole("PlatformAdmin"));
 
 // ── Validation ────────────────────────────────────────────────────────────────
 builder.Services.AddValidatorsFromAssemblyContaining<Program>(lifetime: ServiceLifetime.Scoped);
@@ -308,6 +316,7 @@ app.UseRateLimiter();
 var api = app.MapGroup("/api/v1");
 api.AddEndpointFilter<LearningBank.Api.Validators.ValidationEndpointFilter>();
 api.MapUserEndpoints();
+api.MapAdminEndpoints();
 api.MapCategoryEndpoints();
 api.MapAccountEndpoints();
 api.MapTransactionEndpoints();

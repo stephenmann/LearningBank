@@ -3,6 +3,7 @@ using LearningBank.Domain.Entities;
 using LearningBank.Domain.Repositories;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace LearningBank.Api.Auth;
 
@@ -15,11 +16,13 @@ public sealed class LearningBankClaimsTransformer : IClaimsTransformation
 {
     private readonly IUserRepository _users;
     private readonly IUnitOfWork _uow;
+    private readonly PlatformAdminOptions _platformAdminOptions;
 
-    public LearningBankClaimsTransformer(IUserRepository users, IUnitOfWork uow)
+    public LearningBankClaimsTransformer(IUserRepository users, IUnitOfWork uow, IOptions<PlatformAdminOptions> platformAdminOptions)
     {
         _users = users;
         _uow = uow;
+        _platformAdminOptions = platformAdminOptions.Value;
     }
 
     public async Task<ClaimsPrincipal> TransformAsync(ClaimsPrincipal principal)
@@ -119,15 +122,32 @@ public sealed class LearningBankClaimsTransformer : IClaimsTransformation
             }
         }
 
+        var isPlatformAdmin = IsPlatformAdmin(principal, sub);
+        var effectiveRole = isPlatformAdmin ? "PlatformAdmin" : user.Role.ToString();
+
         var identity = new ClaimsIdentity();
         identity.AddClaim(new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()));
         identity.AddClaim(new Claim(AuthHelpers.InternalUserIdClaim, user.Id.ToString()));
-        identity.AddClaim(new Claim(ClaimTypes.Role, user.Role.ToString()));
+        identity.AddClaim(new Claim(ClaimTypes.Role, effectiveRole));
         identity.AddClaim(new Claim(ClaimTypes.Email, user.Email));
         identity.AddClaim(new Claim(ClaimTypes.Name, user.DisplayName));
 
         var clone = principal.Clone();
         clone.AddIdentity(identity);
         return clone;
+    }
+
+    private bool IsPlatformAdmin(ClaimsPrincipal principal, string subjectId)
+    {
+        if (_platformAdminOptions.SubjectIds.Any(id => string.Equals(id, subjectId, StringComparison.Ordinal)))
+            return true;
+
+        if (_platformAdminOptions.GroupIds.Length == 0)
+            return false;
+
+        var groupClaims = principal.FindAll("groups").Select(c => c.Value)
+            .Concat(principal.FindAll("roles").Select(c => c.Value));
+
+        return groupClaims.Any(group => _platformAdminOptions.GroupIds.Contains(group, StringComparer.OrdinalIgnoreCase));
     }
 }

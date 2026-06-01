@@ -8,7 +8,7 @@ export default async function SignInPage() {
   if (session) {
     const user = await getMe();
     if (user) {
-      redirect("/dashboard");
+      redirect(user.role === "PlatformAdmin" ? "/admin" : "/dashboard");
     }
   }
 
@@ -36,7 +36,7 @@ export default async function SignInPage() {
           <form
             action={async () => {
               "use server";
-              await signIn("google", { redirectTo: "/dashboard" });
+              await signIn("google", { redirectTo: "/" });
             }}
           >
             <button
@@ -68,7 +68,7 @@ export default async function SignInPage() {
           <form
             action={async () => {
               "use server";
-              await signIn("microsoft-entra-id", { redirectTo: "/dashboard" });
+              await signIn("microsoft-entra-id", { redirectTo: "/" });
             }}
           >
             <button

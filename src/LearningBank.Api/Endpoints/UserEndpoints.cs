@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using LearningBank.Api.Auth;
 using LearningBank.Api.Dtos;
+using LearningBank.Api.Services;
 using LearningBank.Domain.Entities;
 using LearningBank.Domain.Repositories;
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -43,12 +44,14 @@ public static class UserEndpoints
         var id = user.GetUserId();
         var dbUser = await userRepo.FindByIdAsync(id, ct);
         if (dbUser is null) return TypedResults.NotFound();
-        var preferenceScopeId = await userRepo.GetPreferenceScopeKeyAsync(dbUser.Id, dbUser.Role, ct);
+        var effectiveRole = user.GetRole();
+        var preferenceScopeRole = effectiveRole == "PlatformAdmin" ? UserRole.Parent : dbUser.Role;
+        var preferenceScopeId = await userRepo.GetPreferenceScopeKeyAsync(dbUser.Id, preferenceScopeRole, ct);
         return TypedResults.Ok(new UserDto(
             dbUser.Id,
             dbUser.DisplayName,
             dbUser.Email,
-            dbUser.Role.ToString(),
+            effectiveRole,
             dbUser.IsActive,
             preferenceScopeId));
     }
@@ -97,11 +100,16 @@ public static class UserEndpoints
         [FromBody] CreateParentAdminRequest req,
         ClaimsPrincipal user,
         IUserRepository userRepo,
+        IAdminRuntimeOptionsStore runtimeOptions,
         IAuditLogRepository auditRepo,
         IUnitOfWork uow,
         CancellationToken ct)
     {
         var actingParentId = user.GetUserId();
+
+        if (!runtimeOptions.GetSnapshot().AllowParentCoAdmins)
+            return TypedResults.Problem("Parent co-admin invitations are currently disabled by runtime configuration.", statusCode: StatusCodes.Status409Conflict);
+
         var normalizedEmail = req.Email.Trim().ToLowerInvariant();
         var parentLinks = await userRepo.GetChildLinksForParentAsync(actingParentId, ct);
 
