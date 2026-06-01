@@ -8,7 +8,7 @@ These instructions are the source of truth for AI-assisted contributions to this
 
 ## 1. Product Overview
 
-**Learning Bank** is a web application modeled after a modern online-banking experience, scaled down and made safe for children. It has two distinct user experiences sharing one platform:
+**Learning Bank** is a web application modeled after a modern online-banking experience, scaled down and made safe for children. It has three distinct user experiences sharing one platform:
 
 ### Child (Learner) Experience
 - Dashboard showing a **Checking** account and a **Savings** account.
@@ -18,14 +18,23 @@ These instructions are the source of truth for AI-assisted contributions to this
 - Request a transfer **Savings → Checking**. The request is recorded as `Pending` and only completes when a parent approves it.
 - Read-only visibility into withdrawals entered by the parent.
 
-### Parent (Teacher / Administrator) Experience
+### Parent (Teacher / Household Administrator) Experience
 - All child capabilities, plus administrative controls.
 - Enter deposits on behalf of the child.
 - Enter **withdrawals** to reflect real-world spending (purchases, allowance taken back, etc.).
 - Approve or reject pending Savings → Checking transfer requests.
 - Manage the **category catalog**: create, edit, archive deposit categories and decide which categories children are allowed to use.
 - Manage child accounts (create, link, suspend).
-- Parent is the **administrator role** for the platform.
+- Parent is the administrative role for their linked child accounts, not for platform-wide operations.
+
+### Platform Owner (Internal Administration) Experience
+- Separate from the parent and child experiences. This area is for the platform owner or delegated internal operators only.
+- Manage platform users and access assignments, including listing users, querying users, disabling accounts, deleting accounts, unlinking relationships, and auditing parent/child relationships.
+- Present user management in grouped hierarchies: child accounts nested under their parent account, and parent accounts with linked parent accounts shown as a grouped family under the primary parent account.
+- View platform health, environment status, dependency/service availability, and operational alerts.
+- Manage operational configuration with guardrails, including feature flags, provider settings, and non-secret runtime options.
+- Review audit trails for security-sensitive and administrative actions across the platform.
+- This surface must never be presented as part of the normal parent or child journey.
 
 ### Authentication
 - Single sign-on via **OpenID Connect (OIDC)**.
@@ -134,8 +143,8 @@ These rules are invariants. They must be enforced server-side in the domain laye
 5. **Savings → Checking** requests create a `TransferRequest` entity with status `Pending`. Only a parent linked to that child may transition it to `Approved` or `Rejected`. Approval performs the atomic debit/credit; rejection leaves balances untouched. The child can cancel a pending request before approval.
 6. **Withdrawals** can only be entered by a parent. The corresponding child sees them as read-only transactions.
 7. **Balances are derived**, not stored. Compute by summing posted transactions for the account. Cache derivations only with explicit invalidation; do not denormalize without a written justification.
-8. **Authorization** is role-based: `Parent` and `Child`. Every endpoint must declare `[Authorize(Roles = "...")]` or equivalent policy. A parent may only act on children they are linked to — enforce via policy, not just role.
-9. **Audit log**: every administrative action (category change, child permission change, transfer approval, withdrawal entry) writes an audit record with actor, target, before/after, and timestamp.
+8. **Authorization** is role-based: `Parent`, `Child`, and `PlatformAdmin`. Every endpoint must declare `[Authorize(Roles = "...")]` or equivalent policy. A parent may only act on children they are linked to — enforce via policy, not just role. `PlatformAdmin` is reserved for internal operations and must not inherit parent capabilities by implication.
+9. **Audit log**: every administrative action (category change, child permission change, transfer approval, withdrawal entry, user access change, platform configuration change) writes an audit record with actor, target, before/after, and timestamp.
 
 ---
 
@@ -237,10 +246,39 @@ Deployments must remain **idempotent**; prefer the slot-based workflow when roll
 - **No PII in logs.** Mask emails to `a***@domain.com` in any log line.
 - **COPPA-aware:** the child experience collects no marketing data, no third-party analytics, no advertising trackers. Application Insights is configured to scrub IPs and disable user tracking on child routes.
 - **Backups:** Azure SQL automated backups retained 7 days minimum.
+- **Internal admin area:** protect the platform-owner surface with stricter controls than parent or child routes: dedicated role checks, MFA at the identity provider, explicit audit logging, and a deny-by-default navigation model.
 
 ---
 
-## 10. When Generating Code
+## 10. Phase Plan — Internal Administrative Area
+
+Add the internal administrative area as a separate implementation phase after the child and parent experiences are stable. Treat it as an operations console, not a customer-facing feature.
+
+### Scope
+1. **User management:** list users, query users by identity or relationship, inspect linked accounts, disable/reactivate accounts, delete accounts with audit safeguards, correct role assignments, and review recent administrative actions. The default management view must group child accounts under their parent account, and when parent accounts are linked to other parent accounts those linked parents must be shown grouped under the parent account.
+2. **Platform health and status:** expose API/web readiness, background job state, dependency status, deployment version, and recent critical errors in an operator-readable dashboard.
+3. **Configuration options:** manage non-secret operational settings such as feature flags, maintenance banners, throttling thresholds, and provider toggles with validation and audit history.
+
+### Delivery guidance
+1. Start with read-only dashboards and audit visibility, including grouped parent/child account views and relationship queries.
+2. Add guarded write operations for user management, including disable/reactivate and delete flows with confirmation, authorization checks, and audit capture.
+3. Add configuration editing only for settings that are safe to change at runtime; secrets remain in Key Vault and infrastructure config.
+4. Keep the admin area on a separate route space and API surface, with its own tests and authorization policies.
+
+### Security options (recommended first)
+1. **Recommended default:** require a dedicated `PlatformAdmin` role mapped from an allow-listed set of OIDC subject IDs or IdP group membership. Enforce MFA/Conditional Access at the provider, keep the area on a separate route segment such as `/internal-admin`, and log every read/write action with correlation IDs.
+2. **Stronger option:** host the admin UI on a separate internal subdomain or separate app registration, with the same OIDC providers but isolated cookies, scopes, and route handlers. Use this when you want a hard boundary between customer and operator surfaces.
+3. **Strongest option:** combine role/group-based OIDC access with network restrictions such as Azure App Service access restrictions, Azure Front Door/WAF rules, VPN, or private ingress. Use this for production operations when the operator set is small.
+
+### Non-negotiable constraints
+- No local admin credentials or shared passwords.
+- No secret editing in the UI; secrets stay in Key Vault.
+- Every admin write action requires an audit record.
+- Parent accounts are never platform admins by default.
+
+---
+
+## 11. When Generating Code
 
 When acting as Copilot in this repo, always:
 
@@ -255,7 +293,7 @@ When acting as Copilot in this repo, always:
 
 ---
 
-## 11. Out of Scope (v1)
+## 12. Out of Scope (v1)
 
 To keep the surface small and the cost low, the following are **not** part of v1:
 
@@ -269,4 +307,4 @@ If a feature request lands in one of these areas, surface it as a v2 candidate; 
 
 ---
 
-*Last updated: 2026-05-26*
+*Last updated: 2026-06-01*

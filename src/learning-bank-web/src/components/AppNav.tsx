@@ -2,16 +2,17 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { CircleHelp, Landmark, LayoutDashboard, ListChecks, LogOut, Settings, Users } from "lucide-react";
+import { CircleHelp, Landmark, LayoutDashboard, ListChecks, LogOut, Settings, Shield, Users } from "lucide-react";
 
 interface NavProps {
-  role: "Parent" | "Child";
+  role: "Parent" | "Child" | "PlatformAdmin";
   displayName: string;
   onSignOut: () => void;
 }
 
 export function AppNav({ role, displayName, onSignOut }: NavProps) {
   const pathname = usePathname();
+  const homeHref = role === "PlatformAdmin" ? "/admin" : "/dashboard";
 
   const isActive = (href: string) =>
     pathname === href || pathname.startsWith(href + "/");
@@ -33,21 +34,25 @@ export function AppNav({ role, displayName, onSignOut }: NavProps) {
     <header className="bg-white border-b border-[#c8d1c4] sticky top-0 z-50">
       <div className="max-w-[1200px] mx-auto px-6 h-14 flex items-center justify-between">
         {/* Logo */}
-        <Link href="/dashboard" className="flex items-center gap-2 font-black text-[#0e0f0c]">
+        <Link href={homeHref} className="flex items-center gap-2 font-black text-[#0e0f0c]">
           <Landmark className="w-5 h-5 text-[#9fe870]" aria-hidden />
           <span className="text-base font-black tracking-tight">My Learning Bank</span>
         </Link>
 
         {/* Nav links */}
         <nav aria-label="Main navigation" className="flex items-center gap-1">
-          <Link href="/dashboard" className={linkClass("/dashboard")}>
-            <LayoutDashboard className="w-4 h-4" aria-hidden />
-            Dashboard
-          </Link>
-          <Link href="/tasks" className={linkClass("/tasks")}>
-            <ListChecks className="w-4 h-4" aria-hidden />
-            Tasks
-          </Link>
+          {role !== "PlatformAdmin" && (
+            <>
+              <Link href="/dashboard" className={linkClass("/dashboard")}>
+                <LayoutDashboard className="w-4 h-4" aria-hidden />
+                Dashboard
+              </Link>
+              <Link href="/tasks" className={linkClass("/tasks")}>
+                <ListChecks className="w-4 h-4" aria-hidden />
+                Tasks
+              </Link>
+            </>
+          )}
           {role === "Parent" && (
             <>
               <Link href="/parent/children" className={linkClass("/parent/children")}>
@@ -59,6 +64,12 @@ export function AppNav({ role, displayName, onSignOut }: NavProps) {
                 Settings
               </Link>
             </>
+          )}
+          {role === "PlatformAdmin" && (
+            <Link href="/admin" className={linkClass("/admin")}>
+              <Shield className="w-4 h-4" aria-hidden />
+              Admin
+            </Link>
           )}
         </nav>
 

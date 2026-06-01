@@ -17,6 +17,8 @@ export default async function TasksPage({
   const user = await getMe();
   if (!user) redirect("/dashboard");
 
+  if (user.role === "PlatformAdmin") redirect("/admin");
+
   let activeChildId = user.id;
   let activeChildName = user.displayName;
   let allChildren: ChildDto[] = [];

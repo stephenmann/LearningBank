@@ -8,6 +8,7 @@ public static class AuthHelpers
 {
     public const string ParentPolicy = "ParentOnly";
     public const string ChildPolicy = "ChildOnly";
+    public const string PlatformAdminPolicy = "PlatformAdminOnly";
     public const string InternalUserIdClaim = "lb_user_id";
 
     public static Guid GetUserId(this ClaimsPrincipal principal)

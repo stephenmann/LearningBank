@@ -7,6 +7,19 @@ This guide covers local authentication setup for My Learning Bank.
 - Local web environment file (do not commit): src/learning-bank-web/.env.local
 - API base config: src/LearningBank.Api/appsettings.json
 
+## Platform Admin Configuration (API)
+Platform admin access is configured in API settings, not in web .env variables.
+
+In src/LearningBank.Api/appsettings.json under Auth:PlatformAdmin:
+- SubjectIds: array of OIDC subject IDs that should receive PlatformAdmin role.
+- GroupIds: array of OIDC group or role identifiers that should receive PlatformAdmin role.
+
+Example:
+- Auth:PlatformAdmin:SubjectIds: ["<oidc-subject-id>"]
+- Auth:PlatformAdmin:GroupIds: ["<entra-group-id>"]
+
+At least one allow-list entry should be configured in non-local environments before relying on the /admin area.
+
 ## Quick Start
 1. Copy src/learning-bank-web/.env.example to src/learning-bank-web/.env.local.
 2. Fill in all required values from this guide.
@@ -130,3 +143,4 @@ Default local value:
 - Rotate secrets if leaked.
 - Use separate app registrations and secrets per environment.
 - Prefer least privilege and secret expiry policies.
+- Keep PlatformAdmin allow-lists narrow and reviewed; avoid broad tenant-wide grants.

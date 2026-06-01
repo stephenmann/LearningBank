@@ -3,6 +3,7 @@ using FluentAssertions;
 using LearningBank.Api.Auth;
 using LearningBank.Domain.Entities;
 using LearningBank.Domain.Repositories;
+using Microsoft.Extensions.Options;
 
 namespace LearningBank.Api.Tests;
 
@@ -16,7 +17,7 @@ public sealed class LearningBankClaimsTransformerTests
         var pendingChild = User.Create(Guid.NewGuid().ToString(), "Pending", email, "Real Child", UserRole.Child);
 
         var users = new FakeUserRepository(parent, pendingChild, parentHasChildren: false);
-        var sut = new LearningBankClaimsTransformer(users, new FakeUnitOfWork());
+        var sut = new LearningBankClaimsTransformer(users, new FakeUnitOfWork(), Options.Create(new PlatformAdminOptions()));
 
         var principal = BuildPrincipal("google-sub", "https://accounts.google.com", email, "Kid Name");
 
@@ -32,7 +33,7 @@ public sealed class LearningBankClaimsTransformerTests
         var email = "parent@example.com";
         var pendingParent = User.Create(Guid.NewGuid().ToString(), "Pending", email, "Pending Parent", UserRole.Parent);
         var users = new FakeUserRepository(null, pendingParent, parentHasChildren: false);
-        var sut = new LearningBankClaimsTransformer(users, new FakeUnitOfWork());
+        var sut = new LearningBankClaimsTransformer(users, new FakeUnitOfWork(), Options.Create(new PlatformAdminOptions()));
 
         var principal = BuildPrincipal("google-parent-sub", "https://accounts.google.com", email, "Parent Name");
 
@@ -42,6 +43,24 @@ public sealed class LearningBankClaimsTransformerTests
         transformed.FindFirst(ClaimTypes.Role)!.Value.Should().Be(UserRole.Parent.ToString());
         pendingParent.Provider.Should().Be("Google");
         pendingParent.ExternalId.Should().Be("google-parent-sub");
+    }
+
+    [Fact]
+    public async Task TransformAsync_AddsPlatformAdminRole_WhenSubjectIsAllowListed()
+    {
+        var email = "admin@example.com";
+        var existingUser = User.Create("admin-sub", "Google", email, "Admin User", UserRole.Parent);
+        var users = new FakeUserRepository(existingUser, null, parentHasChildren: false);
+        var sut = new LearningBankClaimsTransformer(
+            users,
+            new FakeUnitOfWork(),
+            Options.Create(new PlatformAdminOptions { SubjectIds = ["admin-sub"] }));
+
+        var principal = BuildPrincipal("admin-sub", "https://accounts.google.com", email, "Admin User");
+
+        var transformed = await sut.TransformAsync(principal);
+
+        transformed.FindFirst(ClaimTypes.Role)!.Value.Should().Be("PlatformAdmin");
     }
 
     private static ClaimsPrincipal BuildPrincipal(string sub, string issuer, string email, string name)

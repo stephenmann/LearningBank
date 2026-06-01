@@ -63,6 +63,10 @@ File: src/LearningBank.Domain/Entities/AuditLog.cs
 
 All are located under src/LearningBank.Domain/Entities.
 
+Role note:
+- UserRole enum currently contains Child and Parent.
+- PlatformAdmin is an API authorization role derived from claims transformation, not a persisted domain enum value.
+
 ## Domain Services
 ### AccountService
 File: src/LearningBank.Domain/Services/AccountService.cs
@@ -108,6 +112,10 @@ Domain tests currently implemented:
 - tests/LearningBank.Domain.Tests/AccountServiceTests.cs
 - tests/LearningBank.Domain.Tests/CategoryTests.cs
 - tests/LearningBank.Domain.Tests/TransferRequestTests.cs
+- tests/LearningBank.Domain.Tests/LearningTaskTests.cs
+- tests/LearningBank.Domain.Tests/TaskCompletionTests.cs
+- tests/LearningBank.Domain.Tests/TransactionTests.cs
+- tests/LearningBank.Domain.Tests/UserTests.cs
 
 These cover key invariants for balances, transfer constraints, and state transitions.
 
