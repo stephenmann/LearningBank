@@ -12,6 +12,7 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.JsonWebTokens;
+using Microsoft.IdentityModel.Tokens;
 using OpenTelemetry.Resources;
 using OpenTelemetry.Trace;
 using Serilog;
@@ -91,6 +92,29 @@ var googleValidIssuers = builder.Configuration.GetSection("Auth:Google:ValidIssu
 var microsoftValidIssuers = builder.Configuration.GetSection("Auth:Microsoft:ValidIssuers").Get<string[]>()
     ?? [];
 
+bool IsAllowedMicrosoftIssuer(string issuer)
+{
+    if (string.IsNullOrWhiteSpace(issuer))
+        return false;
+
+    if (microsoftValidIssuers.Any(v => string.Equals(v, issuer, StringComparison.OrdinalIgnoreCase)))
+        return true;
+
+    if (!Uri.TryCreate(issuer, UriKind.Absolute, out var issuerUri))
+        return false;
+
+    if (string.Equals(issuerUri.Host, "login.live.com", StringComparison.OrdinalIgnoreCase))
+        return true;
+
+    if (!string.Equals(issuerUri.Host, "login.microsoftonline.com", StringComparison.OrdinalIgnoreCase))
+        return false;
+
+    var pathSegments = issuerUri.AbsolutePath.Trim('/').Split('/', StringSplitOptions.RemoveEmptyEntries);
+    return pathSegments.Length == 2
+        && !string.IsNullOrWhiteSpace(pathSegments[0])
+        && string.Equals(pathSegments[1], "v2.0", StringComparison.OrdinalIgnoreCase);
+}
+
 JwtBearerEvents BuildJwtEvents() => new()
 {
     OnAuthenticationFailed = ctx =>
@@ -155,10 +179,16 @@ builder.Services.AddAuthentication(options =>
         options.TokenValidationParameters.ValidAudiences = string.IsNullOrWhiteSpace(microsoftAudience)
             ? null
             : [microsoftAudience];
-        // Microsoft "common"/"organizations" authorities issue per-tenant issuers, so the
-        // accepted issuers must be enumerated explicitly rather than inferred from metadata.
+        // Accept issuers from any Entra tenant plus personal Microsoft accounts
+        // while still validating host/path shape and optional explicit issuer allow-lists.
         options.TokenValidationParameters.ValidateIssuer = true;
-        options.TokenValidationParameters.ValidIssuers = microsoftValidIssuers;
+        options.TokenValidationParameters.IssuerValidator = (issuer, _, _) =>
+        {
+            if (IsAllowedMicrosoftIssuer(issuer))
+                return issuer;
+
+            throw new SecurityTokenInvalidIssuerException($"Issuer '{issuer}' is not allowed for Microsoft sign-in.");
+        };
         options.Events = BuildJwtEvents();
     });
 
