@@ -1016,6 +1016,162 @@ module webSlot './modules/web-app-slot.bicep' = if (createStagingSlots) {
   }
 }
 
+resource apiAppResource 'Microsoft.Web/sites@2023-12-01' existing = {
+  name: apiAppName
+}
+
+resource webAppResource 'Microsoft.Web/sites@2023-12-01' existing = {
+  name: webAppName
+}
+
+resource apiSlotResource 'Microsoft.Web/sites/slots@2023-12-01' existing = if (createStagingSlots) {
+  name: slotName
+  parent: apiAppResource
+}
+
+resource webSlotResource 'Microsoft.Web/sites/slots@2023-12-01' existing = if (createStagingSlots) {
+  name: slotName
+  parent: webAppResource
+}
+
+resource frontDoorDiagnostics 'Microsoft.Insights/diagnosticSettings@2021-05-01-preview' = if (enableObservability && enableFrontDoor) {
+  name: 'diag-frontdoor'
+  scope: frontDoorProfile
+  properties: {
+    workspaceId: logAnalyticsWorkspace.id
+    logAnalyticsDestinationType: 'AzureDiagnostics'
+    logs: [
+      {
+        categoryGroup: 'allLogs'
+        enabled: true
+      }
+    ]
+    metrics: [
+      {
+        category: 'AllMetrics'
+        enabled: true
+      }
+    ]
+  }
+}
+
+resource apiAppDiagnostics 'Microsoft.Insights/diagnosticSettings@2021-05-01-preview' = if (enableObservability) {
+  name: 'diag-api-app'
+  scope: apiAppResource
+  dependsOn: [
+    apiApp
+  ]
+  properties: {
+    workspaceId: logAnalyticsWorkspace.id
+    logAnalyticsDestinationType: 'AzureDiagnostics'
+    logs: [
+      {
+        categoryGroup: 'allLogs'
+        enabled: true
+      }
+    ]
+    metrics: [
+      {
+        category: 'AllMetrics'
+        enabled: true
+      }
+    ]
+  }
+}
+
+resource webAppDiagnostics 'Microsoft.Insights/diagnosticSettings@2021-05-01-preview' = if (enableObservability) {
+  name: 'diag-web-app'
+  scope: webAppResource
+  dependsOn: [
+    webApp
+  ]
+  properties: {
+    workspaceId: logAnalyticsWorkspace.id
+    logAnalyticsDestinationType: 'AzureDiagnostics'
+    logs: [
+      {
+        categoryGroup: 'allLogs'
+        enabled: true
+      }
+    ]
+    metrics: [
+      {
+        category: 'AllMetrics'
+        enabled: true
+      }
+    ]
+  }
+}
+
+resource apiSlotDiagnostics 'Microsoft.Insights/diagnosticSettings@2021-05-01-preview' = if (enableObservability && createStagingSlots) {
+  name: 'diag-api-slot'
+  scope: apiSlotResource
+  dependsOn: [
+    apiSlot
+  ]
+  properties: {
+    workspaceId: logAnalyticsWorkspace.id
+    logAnalyticsDestinationType: 'AzureDiagnostics'
+    logs: [
+      {
+        categoryGroup: 'allLogs'
+        enabled: true
+      }
+    ]
+    metrics: [
+      {
+        category: 'AllMetrics'
+        enabled: true
+      }
+    ]
+  }
+}
+
+resource webSlotDiagnostics 'Microsoft.Insights/diagnosticSettings@2021-05-01-preview' = if (enableObservability && createStagingSlots) {
+  name: 'diag-web-slot'
+  scope: webSlotResource
+  dependsOn: [
+    webSlot
+  ]
+  properties: {
+    workspaceId: logAnalyticsWorkspace.id
+    logAnalyticsDestinationType: 'AzureDiagnostics'
+    logs: [
+      {
+        categoryGroup: 'allLogs'
+        enabled: true
+      }
+    ]
+    metrics: [
+      {
+        category: 'AllMetrics'
+        enabled: true
+      }
+    ]
+  }
+}
+
+resource apiManagementDiagnostics 'Microsoft.Insights/diagnosticSettings@2021-05-01-preview' = if (enableObservability && enableApiManagement) {
+  name: 'diag-apim'
+  scope: apiManagement
+  properties: {
+    workspaceId: logAnalyticsWorkspace.id
+    logAnalyticsDestinationType: 'AzureDiagnostics'
+    logs: [
+      {
+        categoryGroup: 'allLogs'
+        enabled: true
+      }
+    ]
+    metrics: [
+      {
+        category: 'AllMetrics'
+        enabled: true
+      }
+    ]
+  }
+}
+
 // --- SQL contained-user provisioning (passwordless): runs as the UAMI SQL
 // admin and creates database users for the app/slot/deploy identities using
 // CREATE USER ... WITH SID (object id), which avoids any Microsoft Graph /
