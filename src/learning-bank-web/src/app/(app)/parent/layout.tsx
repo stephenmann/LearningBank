@@ -12,10 +12,7 @@ export default async function ParentLayout({
   children: React.ReactNode;
 }) {
   const user = await getMe();
-  if (user?.role === "PlatformAdmin") {
-    redirect("/admin");
-  }
-  if (!user || user.role !== "Parent") {
+  if (!user || (user.role !== "Parent" && user.role !== "PlatformAdmin")) {
     redirect("/dashboard");
   }
 

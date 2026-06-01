@@ -267,9 +267,6 @@ public static class AdminEndpoints
                 .ThenBy(u => u.Email)
                 .ToList();
 
-            if (orderedParents.Count == 0)
-                continue;
-
             groups.Add(new AdminUserGroupDto(
                 ToUserSummary(orderedParents[0]),
                 orderedChildren.Select(ToUserSummary).ToList(),

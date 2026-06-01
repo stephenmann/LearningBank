@@ -123,12 +123,15 @@ public sealed class LearningBankClaimsTransformer : IClaimsTransformation
         }
 
         var isPlatformAdmin = IsPlatformAdmin(principal, sub);
-        var effectiveRole = isPlatformAdmin ? "PlatformAdmin" : user.Role.ToString();
+        var baseRole = user.Role.ToString();
 
         var identity = new ClaimsIdentity();
         identity.AddClaim(new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()));
         identity.AddClaim(new Claim(AuthHelpers.InternalUserIdClaim, user.Id.ToString()));
-        identity.AddClaim(new Claim(ClaimTypes.Role, effectiveRole));
+        identity.AddClaim(new Claim(AuthHelpers.BaseRoleClaim, baseRole));
+        identity.AddClaim(new Claim(ClaimTypes.Role, baseRole));
+        if (isPlatformAdmin)
+            identity.AddClaim(new Claim(ClaimTypes.Role, "PlatformAdmin"));
         identity.AddClaim(new Claim(ClaimTypes.Email, user.Email));
         identity.AddClaim(new Claim(ClaimTypes.Name, user.DisplayName));
 

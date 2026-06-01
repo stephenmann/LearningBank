@@ -8,7 +8,7 @@ export default async function SignInPage() {
   if (session) {
     const user = await getMe();
     if (user) {
-      redirect(user.role === "PlatformAdmin" ? "/admin" : "/dashboard");
+      redirect("/dashboard");
     }
   }
 

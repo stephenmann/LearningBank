@@ -58,7 +58,7 @@ export default async function HomePage() {
   if (session && accessToken) {
     const user = await getMe();
     if (user) {
-      redirect(user.role === "PlatformAdmin" ? "/admin" : "/dashboard");
+      redirect("/dashboard");
     }
   }
 
