@@ -909,6 +909,7 @@ var apiAppSettings = union({
 
 var webAppSettings = union({
   NODE_ENV: 'production'
+  AUTH_TRUST_HOST: 'true'
   AUTH_SECRET: authSecretSetting
   GOOGLE_CLIENT_ID: googleClientId
   GOOGLE_CLIENT_SECRET: googleClientSecretSetting
