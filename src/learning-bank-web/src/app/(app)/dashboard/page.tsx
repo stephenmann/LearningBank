@@ -1,16 +1,16 @@
 import { auth } from "@/lib/auth";
-import { signOut } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import {
   getAccountSummary,
   getCategories,
   getChildren,
-  getMe,
+  getMeWithDiagnostics,
   getTransferRequests,
 } from "@/lib/server-api";
 import type { ChildDto } from "@/types/api";
 import { DashboardClient } from "@/components/DashboardClient";
 import { ParentChildTabs } from "@/components/ParentChildTabs";
+import { StatusErrorPage } from "@/components/StatusErrorPage";
 
 export default async function DashboardPage({
   searchParams,
@@ -28,31 +28,20 @@ export default async function DashboardPage({
     redirect("/sign-in");
   }
 
-  const user = await getMe();
+  const meResult = await getMeWithDiagnostics();
+  const user = meResult.user;
   if (!user) {
+    const statusCode: "403" | "404" | "503" =
+      meResult.status === 403 ? "403" : meResult.status === 404 ? "404" : "503";
+
     return (
-      <div className="max-w-md bg-white rounded-[24px] p-6 shadow-[0_2px_12px_-2px_rgba(0,0,0,0.08)]">
-        <h1 className="text-xl font-black text-[#0e0f0c] mb-2">You&apos;re signed in, but setup isn&apos;t complete</h1>
-        <p className="text-sm text-[#454745] mb-4">
-          We could not load your account profile from the backend service.
-        </p>
-        <p className="text-sm text-[#454745] mb-6">
-          This usually means the API route or API authentication settings are out of sync with the web app configuration. If this continues after deployment finishes propagating, review Front Door API routing, API token validation settings, and Entra app registration configuration.
-        </p>
-        <form
-          action={async () => {
-            "use server";
-            await signOut({ redirectTo: "/" });
-          }}
-        >
-          <button
-            type="submit"
-            className="px-5 py-2.5 rounded-[24px] bg-[#9fe870] text-[#0e0f0c] font-semibold hover:bg-[#cdffad] transition-colors"
-          >
-            Sign out and retry
-          </button>
-        </form>
-      </div>
+      <StatusErrorPage
+        statusCode={statusCode}
+        title="You're signed in, but setup isn't complete"
+        message="We could not load your account profile from the backend service."
+        hint="If this continues after deployment finishes propagating, review Front Door API routing, API token validation settings, and Entra app registration configuration."
+        traceId={meResult.traceId}
+      />
     );
   }
 

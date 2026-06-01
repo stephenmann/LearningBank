@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 interface UpstreamError {
   status?: number;
   message?: string;
+  traceId?: string;
 }
 
 function safeMessageFor(status: number): string {
@@ -26,5 +27,5 @@ export function errorResponse(e: unknown): NextResponse {
   // Server-side log only (not returned to the client).
   console.error(`[api-proxy] upstream error ${status}: ${err.message ?? "unknown"}`);
 
-  return NextResponse.json({ error: safeMessageFor(status) }, { status });
+  return NextResponse.json({ error: safeMessageFor(status), traceId: err.traceId }, { status });
 }

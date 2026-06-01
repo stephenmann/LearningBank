@@ -1,5 +1,5 @@
 import { auth } from "@/lib/auth";
-import { apiRequest } from "@/lib/api-client";
+import { ApiError, apiRequest } from "@/lib/api-client";
 import type {
   AccountSummaryDto,
   CategoryDto,
@@ -19,9 +19,34 @@ async function getToken(): Promise<string> {
   return (session as unknown as { accessToken?: string })?.accessToken ?? "";
 }
 
-export async function getMe(): Promise<UserDto | null> {
+export interface UserProfileLoadResult {
+  user: UserDto | null;
+  status?: number;
+  traceId?: string;
+}
+
+export async function getMeWithDiagnostics(): Promise<UserProfileLoadResult> {
   const token = await getToken();
-  return apiRequest<UserDto>("/me", {}, token).catch(() => null);
+
+  try {
+    const user = await apiRequest<UserDto>("/me", {}, token);
+    return { user };
+  } catch (e) {
+    if (e instanceof ApiError) {
+      return {
+        user: null,
+        status: e.status,
+        traceId: e.traceId,
+      };
+    }
+
+    return { user: null };
+  }
+}
+
+export async function getMe(): Promise<UserDto | null> {
+  const result = await getMeWithDiagnostics();
+  return result.user;
 }
 
 export async function getChildren(): Promise<ChildDto[]> {

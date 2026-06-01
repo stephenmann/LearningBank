@@ -1,7 +1,10 @@
 using System.Threading.RateLimiting;
+using System.Diagnostics;
+using Azure.Monitor.OpenTelemetry.Exporter;
 using FluentValidation;
 using LearningBank.Api.Auth;
 using LearningBank.Api.Endpoints;
+using LearningBank.Api.Telemetry;
 using LearningBank.Infrastructure;
 using LearningBank.Infrastructure.Data;
 using Microsoft.AspNetCore.Authentication;
@@ -9,7 +12,12 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.JsonWebTokens;
+using OpenTelemetry.Resources;
+using OpenTelemetry.Trace;
 using Serilog;
+
+Activity.DefaultIdFormat = ActivityIdFormat.W3C;
+Activity.ForceDefaultIdFormat = true;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -28,6 +36,38 @@ builder.Host.UseSerilog((ctx, cfg) =>
        .Enrich.FromLogContext()
        .WriteTo.Console(outputTemplate:
            "[{Timestamp:HH:mm:ss} {Level:u3}] {SourceContext} - {Message:lj}{NewLine}{Exception}"));
+
+// ── OpenTelemetry tracing ─────────────────────────────────────────────────────
+var appInsightsConnectionString = builder.Configuration["APPLICATIONINSIGHTS_CONNECTION_STRING"]
+    ?? builder.Configuration["ApplicationInsights:ConnectionString"]
+    ?? builder.Configuration["ApplicationInsights__ConnectionString"];
+
+builder.Services.AddOpenTelemetry()
+    .ConfigureResource(resource =>
+        resource.AddService(
+            serviceName: LearningBankTelemetry.ServiceName,
+            serviceVersion: typeof(Program).Assembly.GetName().Version?.ToString()))
+    .WithTracing(tracing =>
+    {
+        tracing
+            .AddSource(LearningBankTelemetry.ActivitySource.Name)
+            .AddAspNetCoreInstrumentation(options =>
+            {
+                options.RecordException = true;
+            })
+            .AddHttpClientInstrumentation(options =>
+            {
+                options.RecordException = true;
+            });
+
+        if (!string.IsNullOrWhiteSpace(appInsightsConnectionString))
+        {
+            tracing.AddAzureMonitorTraceExporter(options =>
+            {
+                options.ConnectionString = appInsightsConnectionString;
+            });
+        }
+    });
 
 // ── Infrastructure (EF Core + repositories) ──────────────────────────────────
 builder.Services.AddInfrastructure(builder.Configuration);
@@ -175,6 +215,18 @@ builder.Services.AddEndpointsApiExplorer();
 
 var app = builder.Build();
 
+app.Use(async (ctx, next) =>
+{
+    ctx.Response.OnStarting(() =>
+    {
+        var traceId = Activity.Current?.TraceId.ToString() ?? ctx.TraceIdentifier;
+        ctx.Response.Headers["X-Trace-Id"] = traceId;
+        return Task.CompletedTask;
+    });
+
+    await next();
+});
+
 // ── Migrate & seed ────────────────────────────────────────────────────────────
 // In Development, MigrateAsync() creates/updates the SQLite schema automatically.
 // In Production, migrations are applied by the deployment workflow (dotnet ef database update)
@@ -183,6 +235,9 @@ var app = builder.Build();
 const int maxDbStartupAttempts = 6;
 for (var attempt = 1; attempt <= maxDbStartupAttempts; attempt++)
 {
+    using var startupActivity = LearningBankTelemetry.ActivitySource.StartActivity("startup.database.initialize");
+    startupActivity?.SetTag("db.startup.attempt", attempt);
+
     try
     {
         using var scope = app.Services.CreateScope();
@@ -199,10 +254,15 @@ for (var attempt = 1; attempt <= maxDbStartupAttempts; attempt++)
             await db.SaveChangesAsync();
         }
 
+        startupActivity?.SetStatus(ActivityStatusCode.Ok);
+
         break;
     }
     catch (Exception ex) when (attempt < maxDbStartupAttempts)
     {
+        startupActivity?.SetStatus(ActivityStatusCode.Error, ex.Message);
+        startupActivity?.AddException(ex);
+
         var delay = TimeSpan.FromSeconds(Math.Pow(2, attempt));
         Log.Warning(ex, "Database startup failed on attempt {Attempt}/{MaxAttempts}. Retrying in {DelaySeconds}s.", attempt, maxDbStartupAttempts, delay.TotalSeconds);
         await Task.Delay(delay);
@@ -220,9 +280,18 @@ else
     app.UseExceptionHandler(errApp =>
         errApp.Run(async ctx =>
         {
+            var traceId = Activity.Current?.TraceId.ToString() ?? ctx.TraceIdentifier;
+
             ctx.Response.StatusCode = 500;
             ctx.Response.ContentType = "application/problem+json";
-            await ctx.Response.WriteAsJsonAsync(new { type = "https://tools.ietf.org/html/rfc7807", title = "An unexpected error occurred.", status = 500 });
+            ctx.Response.Headers["X-Trace-Id"] = traceId;
+            await ctx.Response.WriteAsJsonAsync(new
+            {
+                type = "https://tools.ietf.org/html/rfc7807",
+                title = "An unexpected error occurred.",
+                status = 500,
+                traceId
+            });
         }));
 }
 

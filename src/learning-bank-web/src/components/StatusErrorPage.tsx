@@ -3,9 +3,10 @@ interface StatusErrorPageProps {
   title: string;
   message: string;
   hint: string;
+  traceId?: string;
 }
 
-export function StatusErrorPage({ statusCode, title, message, hint }: StatusErrorPageProps) {
+export function StatusErrorPage({ statusCode, title, message, hint, traceId }: StatusErrorPageProps) {
   return (
     <main className="relative min-h-screen overflow-hidden bg-[#e8ebe6] text-[#0e0f0c]">
       <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
@@ -22,6 +23,11 @@ export function StatusErrorPage({ statusCode, title, message, hint }: StatusErro
           <h1 className="mt-4 text-3xl font-black leading-tight sm:text-4xl">{title}</h1>
           <p className="mt-3 text-sm leading-6 text-[#454745] sm:text-base">{message}</p>
           <p className="mt-3 text-sm leading-6 text-[#5b5d5a]">{hint}</p>
+          {traceId ? (
+            <p className="mt-3 text-xs leading-5 text-[#5b5d5a]">
+              Reference trace ID: <span className="font-mono text-[#0e0f0c]">{traceId}</span>
+            </p>
+          ) : null}
 
           <div className="mt-8 flex flex-wrap gap-3">
             <a
