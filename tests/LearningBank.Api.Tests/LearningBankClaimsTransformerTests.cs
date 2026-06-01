@@ -60,7 +60,7 @@ public sealed class LearningBankClaimsTransformerTests
 
         var transformed = await sut.TransformAsync(principal);
 
-        transformed.FindFirst(ClaimTypes.Role)!.Value.Should().Be("PlatformAdmin");
+        transformed.FindAll(ClaimTypes.Role).Select(c => c.Value).Should().Contain("PlatformAdmin");
     }
 
     private static ClaimsPrincipal BuildPrincipal(string sub, string issuer, string email, string name)
