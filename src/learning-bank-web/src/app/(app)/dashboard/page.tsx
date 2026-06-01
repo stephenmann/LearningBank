@@ -45,6 +45,10 @@ export default async function DashboardPage({
     );
   }
 
+  if (user.role === "PlatformAdmin") {
+    redirect("/admin");
+  }
+
   let activeChildId = user.id;
   let activeChildName = user.displayName;
   let allChildren: ChildDto[] = [];

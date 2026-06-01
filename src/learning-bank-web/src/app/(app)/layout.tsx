@@ -20,7 +20,7 @@ export default async function AppLayout({
   const token = (session as unknown as { accessToken?: string })?.accessToken ?? "";
   const user = await getUser(token);
 
-  const role = (user?.role ?? "Parent") as "Parent" | "Child";
+  const role = (user?.role ?? "Parent") as "Parent" | "Child" | "PlatformAdmin";
   const displayName = user?.displayName ?? session.user?.name ?? "User";
   const preferenceScopeId = user?.preferenceScopeId ?? `fallback:${user?.id ?? "anon"}`;
   const shellClassName = role === "Child" ? "lb-child-shell" : "lb-parent-shell";
