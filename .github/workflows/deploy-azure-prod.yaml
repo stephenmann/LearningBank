@@ -455,7 +455,34 @@ jobs:
           echo "hostname=$HOSTNAME" >> "$GITHUB_OUTPUT"
 
       - name: API smoke test (staging)
-        run: curl --fail --show-error --silent "https://${{ steps.api-host.outputs.hostname }}/health"
+        run: |
+          set -euo pipefail
+          HEALTH_URL="https://${{ steps.api-host.outputs.hostname }}/health"
+          RESPONSE_FILE=$(mktemp)
+
+          for attempt in $(seq 1 20); do
+            STATUS_CODE=$(curl \
+              --show-error \
+              --silent \
+              --output "$RESPONSE_FILE" \
+              --write-out "%{http_code}" \
+              "$HEALTH_URL" || true)
+
+            if [ "$STATUS_CODE" = "200" ]; then
+              cat "$RESPONSE_FILE"
+              exit 0
+            fi
+
+            echo "API health check attempt $attempt/20 returned HTTP $STATUS_CODE. Waiting for staging slot warmup..."
+            cat "$RESPONSE_FILE"
+
+            if [ "$attempt" -lt 20 ]; then
+              sleep 15
+            fi
+          done
+
+          echo "API staging smoke test failed after 20 attempts." >&2
+          exit 1
 
       - name: Swap API staging to production
         run: |
