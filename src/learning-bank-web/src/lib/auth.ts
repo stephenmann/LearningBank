@@ -7,7 +7,7 @@ function optionalEnv(name: string): string | undefined {
   return value ? value : undefined;
 }
 
-const azureTenant = process.env.AZURE_AD_TENANT_ID ?? "common";
+const azureTenant = optionalEnv("AZURE_AD_TENANT_ID") ?? "common";
 const microsoftConsumerTenantId = "9188040d-6c67-4c5b-b112-36a304b66dad";
 const normalizedAzureTenant =
   azureTenant.toLowerCase() === "consumers"
