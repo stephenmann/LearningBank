@@ -45,11 +45,13 @@ export default async function DashboardPage({
     );
   }
 
+  const appRole = user.role === "PlatformAdmin" ? "Parent" : user.role;
+
   let activeChildId = user.id;
   let activeChildName = user.displayName;
   let allChildren: ChildDto[] = [];
 
-  if (user.role === "Parent") {
+  if (appRole === "Parent") {
     const children = await getChildren();
     allChildren = children;
     
@@ -89,7 +91,7 @@ export default async function DashboardPage({
 
   return (
     <div>
-      {user.role === "Parent" && allChildren.length > 0 && (
+      {appRole === "Parent" && allChildren.length > 0 && (
         <ParentChildTabs
           childList={allChildren}
           activeChildId={activeChildId}
@@ -98,7 +100,7 @@ export default async function DashboardPage({
         />
       )}
 
-      {user.role === "Child" && (
+      {appRole === "Child" && (
         <div className="mb-6">
           <h1 className="text-2xl font-black text-[#0e0f0c]">
             Hello, {user.displayName.split(" ")[0]}!
@@ -115,7 +117,7 @@ export default async function DashboardPage({
         savings={savings}
         categories={categories}
         pendingRequests={pendingRequests}
-        role={user.role}
+        role={appRole}
       />
     </div>
   );

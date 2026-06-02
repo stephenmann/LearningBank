@@ -24,7 +24,7 @@ This directory contains implementation-focused component documentation.
 
 ## Visual Reference
 
-These screenshots show the current product surfaces and the child-focused Penny guide.
+These screenshots show the primary child and parent surfaces plus the child-focused Penny guide. The internal admin surface is intentionally separate and not shown here.
 
 ### Sign-in page
 ![My Learning Bank sign-in page](../src/learning-bank-web/public/images/screenshots/Login.png)

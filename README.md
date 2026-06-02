@@ -50,6 +50,13 @@ flowchart LR
 - Manage category catalog with archive and child-allowed controls.
 - Configure family display preferences for currency and date formatting.
 
+### Platform admin experience
+- Access a dedicated internal admin surface at /admin.
+- Manage users with grouped parent, linked-parent, and child views.
+- Query users, disable or re-enable accounts, and delete accounts (when runtime policy allows it).
+- Review platform health and runtime flags.
+- Update guarded non-secret runtime settings.
+
 ## Screenshots
 
 ### Sign-in page
@@ -145,7 +152,8 @@ npm run build
 ## Authentication Notes
 
 The web app uses NextAuth with Google and Microsoft Entra ID providers.
-The API validates bearer tokens and applies role policies for Parent and Child behavior.
+The API validates bearer tokens and applies role policies for Parent, Child, and PlatformAdmin behavior.
+PlatformAdmin access is granted through API configuration allow-lists under Auth:PlatformAdmin.
 
 ## Data and Persistence
 

@@ -160,6 +160,12 @@ param azureAdClientSecret string
 @description('Azure AD tenant ID for sign-in.')
 param azureAdTenantId string
 
+@description('Optional OIDC subject IDs that should be granted PlatformAdmin role in the API.')
+param platformAdminSubjectIds array = []
+
+@description('Optional OIDC group/role IDs that should be granted PlatformAdmin role in the API.')
+param platformAdminGroupIds array = []
+
 @description('NextAuth token encryption/signing secret.')
 @secure()
 param authSecret string
@@ -890,6 +896,32 @@ var apiAllowedHosts = createStagingSlots
   ? '${apiAppName}.azurewebsites.net;${apiAppName}-${slotName}.azurewebsites.net'
   : '${apiAppName}.azurewebsites.net'
 
+var platformAdminSubjectIdSettings = union(
+  length(platformAdminSubjectIds) > 0 ? { Auth__PlatformAdmin__SubjectIds__0: platformAdminSubjectIds[0] } : {},
+  length(platformAdminSubjectIds) > 1 ? { Auth__PlatformAdmin__SubjectIds__1: platformAdminSubjectIds[1] } : {},
+  length(platformAdminSubjectIds) > 2 ? { Auth__PlatformAdmin__SubjectIds__2: platformAdminSubjectIds[2] } : {},
+  length(platformAdminSubjectIds) > 3 ? { Auth__PlatformAdmin__SubjectIds__3: platformAdminSubjectIds[3] } : {},
+  length(platformAdminSubjectIds) > 4 ? { Auth__PlatformAdmin__SubjectIds__4: platformAdminSubjectIds[4] } : {},
+  length(platformAdminSubjectIds) > 5 ? { Auth__PlatformAdmin__SubjectIds__5: platformAdminSubjectIds[5] } : {},
+  length(platformAdminSubjectIds) > 6 ? { Auth__PlatformAdmin__SubjectIds__6: platformAdminSubjectIds[6] } : {},
+  length(platformAdminSubjectIds) > 7 ? { Auth__PlatformAdmin__SubjectIds__7: platformAdminSubjectIds[7] } : {},
+  length(platformAdminSubjectIds) > 8 ? { Auth__PlatformAdmin__SubjectIds__8: platformAdminSubjectIds[8] } : {},
+  length(platformAdminSubjectIds) > 9 ? { Auth__PlatformAdmin__SubjectIds__9: platformAdminSubjectIds[9] } : {}
+)
+
+var platformAdminGroupIdSettings = union(
+  length(platformAdminGroupIds) > 0 ? { Auth__PlatformAdmin__GroupIds__0: platformAdminGroupIds[0] } : {},
+  length(platformAdminGroupIds) > 1 ? { Auth__PlatformAdmin__GroupIds__1: platformAdminGroupIds[1] } : {},
+  length(platformAdminGroupIds) > 2 ? { Auth__PlatformAdmin__GroupIds__2: platformAdminGroupIds[2] } : {},
+  length(platformAdminGroupIds) > 3 ? { Auth__PlatformAdmin__GroupIds__3: platformAdminGroupIds[3] } : {},
+  length(platformAdminGroupIds) > 4 ? { Auth__PlatformAdmin__GroupIds__4: platformAdminGroupIds[4] } : {},
+  length(platformAdminGroupIds) > 5 ? { Auth__PlatformAdmin__GroupIds__5: platformAdminGroupIds[5] } : {},
+  length(platformAdminGroupIds) > 6 ? { Auth__PlatformAdmin__GroupIds__6: platformAdminGroupIds[6] } : {},
+  length(platformAdminGroupIds) > 7 ? { Auth__PlatformAdmin__GroupIds__7: platformAdminGroupIds[7] } : {},
+  length(platformAdminGroupIds) > 8 ? { Auth__PlatformAdmin__GroupIds__8: platformAdminGroupIds[8] } : {},
+  length(platformAdminGroupIds) > 9 ? { Auth__PlatformAdmin__GroupIds__9: platformAdminGroupIds[9] } : {}
+)
+
 var apiAppSettings = union({
   ASPNETCORE_ENVIRONMENT: 'Production'
   AllowedHosts: apiAllowedHosts
@@ -902,7 +934,7 @@ var apiAppSettings = union({
   Auth__Google__Audience: googleClientId
   Auth__Microsoft__Audience: azureAdClientId
   Auth__Microsoft__ValidIssuers__0: '${environment().authentication.loginEndpoint}${azureAdTenantId}/v2.0'
-}, enableObservability ? {
+}, platformAdminSubjectIdSettings, platformAdminGroupIdSettings, enableObservability ? {
   APPLICATIONINSIGHTS_CONNECTION_STRING: appInsightsConnectionString
   ApplicationInsights__ConnectionString: appInsightsConnectionString
 } : {})

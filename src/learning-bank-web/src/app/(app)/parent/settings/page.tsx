@@ -9,7 +9,7 @@ export default async function SettingsPage() {
   if (!session) redirect("/sign-in");
 
   const user = await getMe();
-  if (!user || user.role !== "Parent") redirect("/dashboard");
+  if (!user || (user.role !== "Parent" && user.role !== "PlatformAdmin")) redirect("/dashboard");
 
   const categories = await getCategories();
 

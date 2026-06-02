@@ -12,7 +12,7 @@ The web frontend is in src/learning-bank-web and is built with Next.js 15 App Ro
 
 ## Runtime and Tooling
 - Node engine: >=22.0.0
-- Framework: next 15.3.2
+- Framework: next 15.5.18
 - Auth: next-auth v5 beta
 - Forms: react-hook-form with zod resolver
 - Testing: vitest
@@ -31,8 +31,10 @@ Primary routes:
 - / sign-in redirect gateway
 - /sign-in public auth entry
 - /dashboard child and parent account overview
+- /tasks child and parent task experience
 - /parent/children parent child management
-- /parent/categories parent category management
+- /parent/settings parent settings and category management
+- /admin internal platform admin area
 
 Shared layout:
 - Root layout: src/app/layout.tsx
@@ -58,6 +60,7 @@ Implemented handlers:
 - auth/[...nextauth]
 - deposits
 - withdrawals
+- transactions/[transactionId]
 - transfers/checking-to-savings
 - transfers/savings-to-checking
 - transfers/requests/[id]/review
@@ -66,6 +69,13 @@ Implemented handlers:
 - categories/[id]/archive
 - categories/[id]/unarchive
 - children
+- parents/admins
+- tasks
+- tasks/[taskId]
+- tasks/[taskId]/complete
+- tasks/completions/[completionId]/review
+- admin/settings
+- admin/users/[userId]
 
 These handlers proxy requests to backend API routes under /api/v1.
 
@@ -99,6 +109,8 @@ File: src/learning-bank-web/src/middleware.ts
 Middleware redirects unauthenticated access for:
 - /dashboard
 - /parent
+- /tasks
+- /admin
 
 Exclusions include:
 - /api/auth
@@ -151,7 +163,7 @@ From src/learning-bank-web:
 ## Known Gaps and Follow-ups
 - docker-compose expects a web Dockerfile but src/learning-bank-web/Dockerfile is not present.
 - Additional end-to-end tests are not yet implemented.
-- Parent withdrawal-focused dedicated page flow can be expanded if required.
+- Platform admin user-management and runtime configuration flows should be expanded with dedicated end-to-end tests.
 
 ## Extension Guidance
 When adding frontend features:

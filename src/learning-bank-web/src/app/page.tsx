@@ -1,5 +1,6 @@
 import { auth } from "@/lib/auth";
 import { redirect } from "next/navigation";
+import { getMe } from "@/lib/server-api";
 import { LandingScreenshotGallery } from "@/components/LandingScreenshotGallery";
 import { PennyHeroCallout } from "@/components/PennyHeroCallout";
 
@@ -55,7 +56,10 @@ export default async function HomePage() {
   const session = await auth();
   const accessToken = (session as unknown as { accessToken?: string })?.accessToken ?? "";
   if (session && accessToken) {
-    redirect("/dashboard");
+    const user = await getMe();
+    if (user) {
+      redirect("/dashboard");
+    }
   }
 
   const heroScreenshot = {

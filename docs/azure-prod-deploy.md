@@ -119,6 +119,14 @@ WAF safety defaults in the production deployment:
 - API_MANAGEMENT_PUBLISHER_EMAIL (optional, default fallback exists)
 - API_MANAGEMENT_PUBLISHER_NAME (optional, default fallback exists)
 
+## Optional GitHub Variables
+- PLATFORM_ADMIN_SUBJECT_IDS_JSON (JSON array, default `[]`)
+- PLATFORM_ADMIN_GROUP_IDS_JSON (JSON array, default `[]`)
+
+Example values:
+- PLATFORM_ADMIN_SUBJECT_IDS_JSON=`["google-oauth2|1234567890"]`
+- PLATFORM_ADMIN_GROUP_IDS_JSON=`["11111111-2222-3333-4444-555555555555"]`
+
 ## Required GitHub Secrets
 - AUTH_SECRET
 - GOOGLE_CLIENT_SECRET

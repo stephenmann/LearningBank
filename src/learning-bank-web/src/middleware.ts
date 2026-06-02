@@ -33,7 +33,7 @@ export default auth((req) => {
   const { pathname } = req.nextUrl;
   const isAuthenticated = !!req.auth;
 
-  const protectedPrefixes = ["/dashboard", "/parent"];
+  const protectedPrefixes = ["/dashboard", "/parent", "/admin", "/tasks"];
   const isProtected = protectedPrefixes.some((p) => pathname.startsWith(p));
 
   if (isProtected && !isAuthenticated) {

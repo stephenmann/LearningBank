@@ -36,7 +36,7 @@ export default async function SignInPage() {
           <form
             action={async () => {
               "use server";
-              await signIn("google", { redirectTo: "/dashboard" });
+              await signIn("google", { redirectTo: "/" });
             }}
           >
             <button
@@ -68,7 +68,7 @@ export default async function SignInPage() {
           <form
             action={async () => {
               "use server";
-              await signIn("microsoft-entra-id", { redirectTo: "/dashboard" });
+              await signIn("microsoft-entra-id", { redirectTo: "/" });
             }}
           >
             <button

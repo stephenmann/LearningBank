@@ -16,12 +16,13 @@ export default async function TasksPage({
 
   const user = await getMe();
   if (!user) redirect("/dashboard");
+  const appRole = user.role === "PlatformAdmin" ? "Parent" : user.role;
 
   let activeChildId = user.id;
   let activeChildName = user.displayName;
   let allChildren: ChildDto[] = [];
 
-  if (user.role === "Parent") {
+  if (appRole === "Parent") {
     const children = await getChildren();
     allChildren = children;
 
@@ -51,13 +52,13 @@ export default async function TasksPage({
 
   const [tasks, pendingCompletions, categories] = await Promise.all([
     getTasks(activeChildId),
-    user.role === "Parent" ? getPendingTaskCompletions(activeChildId) : Promise.resolve([]),
-    user.role === "Parent" ? getCategories() : Promise.resolve([]),
+    appRole === "Parent" ? getPendingTaskCompletions(activeChildId) : Promise.resolve([]),
+    appRole === "Parent" ? getCategories() : Promise.resolve([]),
   ]);
 
   return (
     <div>
-      {user.role === "Parent" && allChildren.length > 0 && (
+      {appRole === "Parent" && allChildren.length > 0 && (
         <ParentChildTabs
           childList={allChildren}
           activeChildId={activeChildId}
@@ -67,7 +68,7 @@ export default async function TasksPage({
         />
       )}
 
-      {user.role === "Child" && (
+      {appRole === "Child" && (
         <div className="mb-6">
           <h1 className="text-2xl font-black text-[#0e0f0c]">Tasks</h1>
           <p className="text-sm text-[#454745] mt-1">
@@ -78,7 +79,7 @@ export default async function TasksPage({
 
       <TasksClient
         childId={activeChildId}
-        role={user.role}
+        role={appRole}
         tasks={tasks}
         pendingCompletions={pendingCompletions}
         categories={categories}

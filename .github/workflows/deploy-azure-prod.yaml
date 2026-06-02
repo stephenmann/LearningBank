@@ -94,6 +94,8 @@ jobs:
           AZURE_AD_CLIENT_ID: ${{ vars.AZURE_AD_CLIENT_ID }}
           AZURE_AD_CLIENT_SECRET: ${{ secrets.AZURE_AD_CLIENT_SECRET }}
           AZURE_AD_TENANT_ID: ${{ vars.AZURE_AD_TENANT_ID }}
+          PLATFORM_ADMIN_SUBJECT_IDS_JSON: ${{ vars.PLATFORM_ADMIN_SUBJECT_IDS_JSON != '' && vars.PLATFORM_ADMIN_SUBJECT_IDS_JSON || '[]' }}
+          PLATFORM_ADMIN_GROUP_IDS_JSON: ${{ vars.PLATFORM_ADMIN_GROUP_IDS_JSON != '' && vars.PLATFORM_ADMIN_GROUP_IDS_JSON || '[]' }}
           AUTH_SECRET: ${{ secrets.AUTH_SECRET }}
           WAF_CI_BYPASS_TOKEN: ${{ secrets.WAF_CI_BYPASS_TOKEN }}
           SQL_SERVER_NAME: learningbank-sql-prod
@@ -168,6 +170,8 @@ jobs:
               azureAdClientId="$AZURE_AD_CLIENT_ID" \
               azureAdClientSecret="$AZURE_AD_CLIENT_SECRET" \
               azureAdTenantId="$AZURE_AD_TENANT_ID" \
+              platformAdminSubjectIds="$PLATFORM_ADMIN_SUBJECT_IDS_JSON" \
+              platformAdminGroupIds="$PLATFORM_ADMIN_GROUP_IDS_JSON" \
               authSecret="$AUTH_SECRET"
           # Surface the SQL connection details (provisioned above) to later steps.
           SQL_FQDN=$(az deployment group show -g "$RESOURCE_GROUP" -n "$DEPLOY_NAME" --query properties.outputs.sqlServerFqdn.value --output tsv)

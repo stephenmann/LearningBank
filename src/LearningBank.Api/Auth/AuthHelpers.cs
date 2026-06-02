@@ -8,7 +8,9 @@ public static class AuthHelpers
 {
     public const string ParentPolicy = "ParentOnly";
     public const string ChildPolicy = "ChildOnly";
+    public const string PlatformAdminPolicy = "PlatformAdminOnly";
     public const string InternalUserIdClaim = "lb_user_id";
+    public const string BaseRoleClaim = "lb_base_role";
 
     public static Guid GetUserId(this ClaimsPrincipal principal)
     {
@@ -36,7 +38,9 @@ public static class AuthHelpers
     public static string GetRole(this ClaimsPrincipal principal)
         // Fail-safe to the least-privileged role: a missing role claim must NOT grant Parent.
         // Do not change this default to "Parent".
-        => principal.FindFirst(ClaimTypes.Role)?.Value ?? "Child";
+        => principal.FindFirst(BaseRoleClaim)?.Value
+           ?? principal.FindFirst(ClaimTypes.Role)?.Value
+           ?? "Child";
 
     /// <summary>
     /// Masks an email for safe logging, e.g. "alice@example.com" -> "a***@example.com".

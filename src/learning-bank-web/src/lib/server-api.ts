@@ -2,6 +2,9 @@ import { auth } from "@/lib/auth";
 import { ApiError, apiRequest } from "@/lib/api-client";
 import type {
   AccountSummaryDto,
+  AdminHealthDto,
+  AdminRuntimeSettingsDto,
+  AdminUserDirectoryDto,
   CategoryDto,
   ChildDto,
   LearningTaskDto,
@@ -98,6 +101,22 @@ export async function getCoAdminParents(): Promise<any[]> {
     {},
     token
   ).catch(() => []);
+}
+
+export async function getAdminUsers(query?: string): Promise<AdminUserDirectoryDto> {
+  const token = await getToken();
+  const suffix = query?.trim() ? `?q=${encodeURIComponent(query.trim())}` : "";
+  return apiRequest<AdminUserDirectoryDto>(`/admin/users${suffix}`, {}, token);
+}
+
+export async function getAdminHealth(): Promise<AdminHealthDto> {
+  const token = await getToken();
+  return apiRequest<AdminHealthDto>("/admin/health", {}, token);
+}
+
+export async function getAdminRuntimeSettings(): Promise<AdminRuntimeSettingsDto> {
+  const token = await getToken();
+  return apiRequest<AdminRuntimeSettingsDto>("/admin/settings", {}, token);
 }
 
 export async function getTasks(childId: string): Promise<LearningTaskDto[]> {
