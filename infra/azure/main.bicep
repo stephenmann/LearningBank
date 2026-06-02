@@ -125,6 +125,9 @@ param frontDoorBlockedApiUserAgents array = [
   'headlesschrome'
 ]
 
+@description('Enable origin-group health probes in Front Door. Set false when each origin group has only one origin to reduce probe traffic.')
+param frontDoorEnableHealthProbes bool = false
+
 @description('Existing or desired Front Door custom domain resource name for the root domain.')
 param frontDoorRootCustomDomainName string = 'mylearningbank-com-c8a3'
 
@@ -194,6 +197,34 @@ param sqlMaxVCores int = 1
 @description('Serverless auto-pause delay in minutes. -1 disables auto-pause.')
 param sqlAutoPauseDelay int = 60
 
+@description('Set true to enable zone redundancy for the SQL database.')
+param sqlEnableZoneRedundancy bool = false
+
+@description('SQL server public network access mode. Use Disabled when private endpoint connectivity is configured.')
+@allowed([
+  'Enabled'
+  'Disabled'
+])
+param sqlPublicNetworkAccess string = 'Enabled'
+
+@description('Set true to create a SQL private endpoint in the provided subnet.')
+param sqlEnablePrivateEndpoint bool = false
+
+@description('Resource ID of the subnet used by the SQL private endpoint when enabled.')
+param sqlPrivateEndpointSubnetResourceId string = ''
+
+@description('Resource ID of the private DNS zone for SQL (privatelink.database.windows.net).')
+param sqlPrivateDnsZoneResourceId string = ''
+
+@description('Set true to enable SQL auditing to Azure Monitor logs.')
+param sqlEnableAuditing bool = true
+
+@description('Set true to enable SQL vulnerability assessment recurring scans.')
+param sqlEnableVulnerabilityAssessment bool = true
+
+@description('Storage container path for SQL vulnerability assessment scans (for example: https://mystorage.blob.core.windows.net/sqlva).')
+param sqlVulnerabilityAssessmentStorageContainerPath string = ''
+
 @description('Object ID (SID) of the GitHub deployment service principal, granted DB DDL rights for EF migrations. Leave empty to skip.')
 param deployPrincipalObjectId string = ''
 
@@ -215,9 +246,38 @@ param enableKeyVault bool = true
 @description('Key Vault name (must be globally unique, 3-24 chars).')
 param keyVaultName string = 'learningbank-kv'
 
+@description('Set true to apply Key Vault firewall rules (default deny).')
+param keyVaultEnableFirewall bool = false
+
+@description('Key Vault public network access mode. Use Disabled when private endpoint connectivity is configured.')
+@allowed([
+  'Enabled'
+  'Disabled'
+])
+param keyVaultPublicNetworkAccess string = 'Enabled'
+
+@description('Set true to create a Key Vault private endpoint in the provided subnet.')
+param keyVaultEnablePrivateEndpoint bool = false
+
+@description('Resource ID of the subnet used by the Key Vault private endpoint when enabled.')
+param keyVaultPrivateEndpointSubnetResourceId string = ''
+
+@description('Resource ID of the private DNS zone for Key Vault (privatelink.vaultcore.azure.net).')
+param keyVaultPrivateDnsZoneResourceId string = ''
+
+@description('Number of days before Key Vault secrets expire.')
+param keyVaultSecretExpiryDays int = 365
+
+@description('Base UTC timestamp used to calculate Key Vault secret expiration.')
+param keyVaultExpiryBaseUtc string = utcNow()
+
 // --- Key Vault (H-4): central secret store referenced by App Service via managed identity ---
 
-resource keyVault 'Microsoft.KeyVault/vaults@2023-07-01' = if (enableKeyVault) {
+var createKeyVaultPrivateEndpoint = keyVaultEnablePrivateEndpoint && !empty(keyVaultPrivateEndpointSubnetResourceId)
+var linkKeyVaultPrivateDnsZone = createKeyVaultPrivateEndpoint && !empty(keyVaultPrivateDnsZoneResourceId)
+var keyVaultSecretExpiryEpoch = dateTimeToEpoch(dateTimeAdd(keyVaultExpiryBaseUtc, 'P${keyVaultSecretExpiryDays}D'))
+
+resource keyVault 'Microsoft.KeyVault/vaults@2024-11-01' = if (enableKeyVault) {
   name: keyVaultName
   location: location
   properties: {
@@ -230,31 +290,87 @@ resource keyVault 'Microsoft.KeyVault/vaults@2023-07-01' = if (enableKeyVault) {
     enableSoftDelete: true
     softDeleteRetentionInDays: 7
     enablePurgeProtection: true
-    publicNetworkAccess: 'Enabled'
+    publicNetworkAccess: keyVaultPublicNetworkAccess
+    networkAcls: keyVaultEnableFirewall ? {
+      defaultAction: 'Deny'
+      bypass: 'AzureServices'
+      ipRules: []
+      virtualNetworkRules: []
+    } : null
   }
 }
 
-resource authSecretResource 'Microsoft.KeyVault/vaults/secrets@2023-07-01' = if (enableKeyVault) {
+resource authSecretResource 'Microsoft.KeyVault/vaults/secrets@2024-11-01' = if (enableKeyVault) {
   name: 'auth-secret'
   parent: keyVault
   properties: {
     value: authSecret
+    attributes: {
+      exp: keyVaultSecretExpiryEpoch
+    }
   }
 }
 
-resource googleClientSecretResource 'Microsoft.KeyVault/vaults/secrets@2023-07-01' = if (enableKeyVault) {
+resource googleClientSecretResource 'Microsoft.KeyVault/vaults/secrets@2024-11-01' = if (enableKeyVault) {
   name: 'google-client-secret'
   parent: keyVault
   properties: {
     value: googleClientSecret
+    attributes: {
+      exp: keyVaultSecretExpiryEpoch
+    }
   }
 }
 
-resource azureAdClientSecretResource 'Microsoft.KeyVault/vaults/secrets@2023-07-01' = if (enableKeyVault) {
+resource azureAdClientSecretResource 'Microsoft.KeyVault/vaults/secrets@2024-11-01' = if (enableKeyVault) {
   name: 'azure-ad-client-secret'
   parent: keyVault
   properties: {
     value: azureAdClientSecret
+    attributes: {
+      exp: keyVaultSecretExpiryEpoch
+    }
+  }
+}
+
+resource keyVaultPrivateEndpoint 'Microsoft.Network/privateEndpoints@2023-09-01' = if (enableKeyVault && createKeyVaultPrivateEndpoint) {
+  name: '${keyVaultName}-pe'
+  location: location
+  properties: {
+    subnet: {
+      id: keyVaultPrivateEndpointSubnetResourceId
+    }
+    privateLinkServiceConnections: [
+      {
+        name: '${keyVaultName}-pe-connection'
+        properties: {
+          privateLinkServiceId: keyVault.id
+          groupIds: [
+            'vault'
+          ]
+        }
+      }
+    ]
+  }
+}
+
+resource keyVaultPrivateDnsZone 'Microsoft.Network/privateDnsZones@2020-06-01' existing = if (enableKeyVault && linkKeyVaultPrivateDnsZone) {
+  scope: resourceGroup(split(keyVaultPrivateDnsZoneResourceId, '/')[2], split(keyVaultPrivateDnsZoneResourceId, '/')[4])
+  name: split(keyVaultPrivateDnsZoneResourceId, '/')[8]
+}
+
+resource keyVaultPrivateDnsZoneGroup 'Microsoft.Network/privateEndpoints/privateDnsZoneGroups@2023-09-01' = if (enableKeyVault && linkKeyVaultPrivateDnsZone) {
+  name: '${keyVaultName}-zonegroup'
+  parent: keyVaultPrivateEndpoint
+  properties: {
+    privateDnsZoneConfigs: [
+      {
+        name: 'keyvault-private-dns'
+        properties: {
+          privateDnsZoneId: keyVaultPrivateDnsZone.id
+        }
+      }
+    ]
   }
 }
 
@@ -312,6 +428,14 @@ module sqlServer './modules/sql.bicep' = if (enableSql) {
     minCapacity: sqlMinCapacity
     maxVCores: sqlMaxVCores
     autoPauseDelay: sqlAutoPauseDelay
+    enableZoneRedundancy: sqlEnableZoneRedundancy
+    publicNetworkAccess: sqlPublicNetworkAccess
+    enableAuditing: sqlEnableAuditing
+    enableVulnerabilityAssessment: sqlEnableVulnerabilityAssessment
+    vulnerabilityAssessmentStorageContainerPath: sqlVulnerabilityAssessmentStorageContainerPath
+    enablePrivateEndpoint: sqlEnablePrivateEndpoint
+    privateEndpointSubnetResourceId: sqlPrivateEndpointSubnetResourceId
+    privateDnsZoneResourceId: sqlPrivateDnsZoneResourceId
     userAssignedIdentityResourceId: sqlAdminIdentity.id
   }
 }
@@ -369,7 +493,7 @@ resource apiManagementApi 'Microsoft.ApiManagement/service/apis@2022-08-01' = if
     // `/api` in the backend URL so incoming `/api/v1/*` reaches the API as
     // `/api/v1/*` instead of `/v1/*`.
     serviceUrl: 'https://${apiAppName}.azurewebsites.net/api'
-    subscriptionRequired: false
+    subscriptionRequired: true
   }
 }
 
@@ -505,6 +629,18 @@ resource frontDoorEndpoint 'Microsoft.Cdn/profiles/afdEndpoints@2024-02-01' = if
 
 var frontDoorEndpointHostNameForDns = frontDoorEndpoint.?properties.hostName ?? ''
 var manageFrontDoorDns = enableFrontDoor && enableFrontDoorCustomDomains && enableFrontDoorDnsRecords && !empty(frontDoorDnsZoneName)
+var webOriginHealthProbeSettings = frontDoorEnableHealthProbes ? {
+  probePath: '/'
+  probeRequestType: 'HEAD'
+  probeProtocol: 'Https'
+  probeIntervalInSeconds: 120
+} : null
+var apiOriginHealthProbeSettings = frontDoorEnableHealthProbes ? {
+  probePath: '/health'
+  probeRequestType: 'HEAD'
+  probeProtocol: 'Https'
+  probeIntervalInSeconds: 120
+} : null
 
 resource frontDoorDnsZone 'Microsoft.Network/dnsZones@2023-07-01-preview' existing = if (manageFrontDoorDns) {
   name: frontDoorDnsZoneName
@@ -541,12 +677,7 @@ resource webOriginGroup 'Microsoft.Cdn/profiles/originGroups@2024-02-01' = if (e
       successfulSamplesRequired: 3
       additionalLatencyInMilliseconds: 0
     }
-    healthProbeSettings: {
-      probePath: '/'
-      probeRequestType: 'HEAD'
-      probeProtocol: 'Https'
-      probeIntervalInSeconds: 120
-    }
+    healthProbeSettings: webOriginHealthProbeSettings
     sessionAffinityState: 'Disabled'
   }
 }
@@ -560,12 +691,7 @@ resource apiOriginGroup 'Microsoft.Cdn/profiles/originGroups@2024-02-01' = if (e
       successfulSamplesRequired: 3
       additionalLatencyInMilliseconds: 0
     }
-    healthProbeSettings: {
-      probePath: '/health'
-      probeRequestType: 'HEAD'
-      probeProtocol: 'Https'
-      probeIntervalInSeconds: 120
-    }
+    healthProbeSettings: apiOriginHealthProbeSettings
     sessionAffinityState: 'Disabled'
   }
 }
@@ -896,6 +1022,9 @@ var apiAllowedHosts = createStagingSlots
   ? '${apiAppName}.azurewebsites.net;${apiAppName}-${slotName}.azurewebsites.net'
   : '${apiAppName}.azurewebsites.net'
 
+var apiHealthCheckPath = '/health'
+var webHealthCheckPath = '/'
+
 var platformAdminSubjectIdSettings = union(
   length(platformAdminSubjectIds) > 0 ? { Auth__PlatformAdmin__SubjectIds__0: platformAdminSubjectIds[0] } : {},
   length(platformAdminSubjectIds) > 1 ? { Auth__PlatformAdmin__SubjectIds__1: platformAdminSubjectIds[1] } : {},
@@ -999,6 +1128,7 @@ module apiApp './modules/web-app.bicep' = {
     appSettings: apiAppSettings
     enableSystemAssignedIdentity: true
     userAssignedIdentityResourceId: enableSql ? apiSqlIdentity.id : ''
+    healthCheckPath: apiHealthCheckPath
     ipSecurityRestrictions: apiAppIpRestrictions
     ipSecurityRestrictionsDefaultAction: empty(apiAppIpRestrictions) ? 'Allow' : 'Deny'
   }
@@ -1014,6 +1144,7 @@ module webApp './modules/web-app.bicep' = {
     appCommandLine: 'node server.js'
     appSettings: webAppSettings
     enableSystemAssignedIdentity: true
+    healthCheckPath: webHealthCheckPath
     ipSecurityRestrictions: webAppIpRestrictions
     ipSecurityRestrictionsDefaultAction: empty(webAppIpRestrictions) ? 'Allow' : 'Deny'
   }
@@ -1031,6 +1162,7 @@ module apiSlot './modules/web-app-slot.bicep' = if (createStagingSlots) {
     linuxFxVersion: 'DOTNETCORE|10.0'
     appSettings: apiAppSettings
     userAssignedIdentityResourceId: enableSql ? apiSqlIdentity.id : ''
+    healthCheckPath: apiHealthCheckPath
   }
 }
 
@@ -1046,6 +1178,7 @@ module webSlot './modules/web-app-slot.bicep' = if (createStagingSlots) {
     linuxFxVersion: 'NODE|22-lts'
     appCommandLine: 'node server.js'
     appSettings: webAppSettings
+    healthCheckPath: webHealthCheckPath
   }
 }
 
@@ -1070,6 +1203,27 @@ resource webSlotResource 'Microsoft.Web/sites/slots@2023-12-01' existing = if (c
 resource frontDoorDiagnostics 'Microsoft.Insights/diagnosticSettings@2021-05-01-preview' = if (enableObservability && enableFrontDoor) {
   name: 'diag-frontdoor'
   scope: frontDoorProfile
+  properties: {
+    workspaceId: logAnalyticsWorkspace.id
+    logAnalyticsDestinationType: 'AzureDiagnostics'
+    logs: [
+      {
+        categoryGroup: 'allLogs'
+        enabled: true
+      }
+    ]
+    metrics: [
+      {
+        category: 'AllMetrics'
+        enabled: true
+      }
+    ]
+  }
+}
+
+resource keyVaultDiagnostics 'Microsoft.Insights/diagnosticSettings@2021-05-01-preview' = if (enableObservability && enableKeyVault) {
+  name: 'diag-keyvault'
+  scope: keyVault
   properties: {
     workspaceId: logAnalyticsWorkspace.id
     logAnalyticsDestinationType: 'AzureDiagnostics'

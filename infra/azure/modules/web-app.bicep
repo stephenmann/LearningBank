@@ -28,6 +28,9 @@ param ipSecurityRestrictions array = []
 @description('Default action when evaluating app endpoint access restrictions.')
 param ipSecurityRestrictionsDefaultAction string = 'Allow'
 
+@description('Optional health check endpoint path. Leave empty to disable App Service health checks.')
+param healthCheckPath string = ''
+
 resource app 'Microsoft.Web/sites@2023-12-01' = {
   name: name
   location: location
@@ -47,6 +50,7 @@ resource app 'Microsoft.Web/sites@2023-12-01' = {
       linuxFxVersion: linuxFxVersion
       appCommandLine: appCommandLine
       alwaysOn: true
+      healthCheckPath: empty(healthCheckPath) ? null : healthCheckPath
       ftpsState: 'Disabled'
       minTlsVersion: '1.2'
       http20Enabled: true

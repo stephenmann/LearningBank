@@ -22,6 +22,9 @@ param enableSystemAssignedIdentity bool = true
 @description('Optional user-assigned managed identity resource ID to attach to the slot.')
 param userAssignedIdentityResourceId string = ''
 
+@description('Optional health check endpoint path. Leave empty to disable App Service health checks.')
+param healthCheckPath string = ''
+
 resource slot 'Microsoft.Web/sites/slots@2023-12-01' = {
   name: '${appName}/${slotName}'
   location: location
@@ -38,6 +41,7 @@ resource slot 'Microsoft.Web/sites/slots@2023-12-01' = {
       linuxFxVersion: linuxFxVersion
       appCommandLine: appCommandLine
       alwaysOn: true
+      healthCheckPath: empty(healthCheckPath) ? null : healthCheckPath
       ftpsState: 'Disabled'
       minTlsVersion: '1.2'
       http20Enabled: true
