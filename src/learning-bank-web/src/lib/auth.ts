@@ -30,6 +30,7 @@ if (googleClientId && googleClientSecret) {
       clientSecret: googleClientSecret,
     })
   );
+  console.info("[auth][startup] Google provider configured with client ID", googleClientId.substring(0, 10) + "...");
 } else {
   console.warn("[auth][config] Google provider disabled: missing GOOGLE_CLIENT_ID or GOOGLE_CLIENT_SECRET");
 }
@@ -42,8 +43,17 @@ if (azureClientId && azureClientSecret) {
       issuer: azureIssuer,
     })
   );
+  console.info("[auth][startup] Microsoft Entra provider configured with issuer", azureIssuer, "tenant ID", azureTenant, "client ID", azureClientId.substring(0, 10) + "...");
 } else {
   console.warn("[auth][config] Microsoft Entra provider disabled: missing AZURE_AD_CLIENT_ID or AZURE_AD_CLIENT_SECRET");
+}
+
+console.info("[auth][startup] NextAuth configuration: trustHost=", trustHost, "providers count=", providers.length);
+
+if (process.env.NEXTAUTH_URL) {
+  console.info("[auth][startup] NEXTAUTH_URL set to", process.env.NEXTAUTH_URL);
+} else {
+  console.warn("[auth][startup] NEXTAUTH_URL is not set; Auth.js will rely on trustHost or X-Forwarded-Proto/X-Forwarded-Host headers");
 }
 
 export const { handlers, signIn, signOut, auth } = NextAuth({
@@ -54,6 +64,9 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
     },
     warn(code, ...message) {
       console.warn("[auth][warn]", code, ...message);
+    },
+    debug(code, ...message) {
+      console.log("[auth][debug]", code, ...message);
     },
   },
   providers,
