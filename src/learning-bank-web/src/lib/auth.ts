@@ -41,6 +41,19 @@ if (azureClientId && azureClientSecret) {
       clientId: azureClientId,
       clientSecret: azureClientSecret,
       issuer: azureIssuer,
+      authorization: {
+        params: {
+          scope: "openid profile email",
+        },
+      },
+      async profile(profile) {
+        return {
+          id: profile.sub,
+          name: profile.name,
+          email: profile.email ?? profile.preferred_username ?? null,
+          image: null,
+        };
+      },
     })
   );
   console.info("[auth][startup] Microsoft Entra provider configured with issuer", azureIssuer, "tenant ID", azureTenant, "client ID", azureClientId.substring(0, 10) + "...");
